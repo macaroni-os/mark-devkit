@@ -1,0 +1,5 @@
+hooks:
+- name: Write ISO checksum
+  type: outer-post-output
+  commands:
+    - cd "$MARKDEVKIT_OUTPUTDIR" && sha256sum "$MARKDEVKIT_OUTPUTNAME" > "$MARKDEVKIT_OUTPUTNAME.sha256"

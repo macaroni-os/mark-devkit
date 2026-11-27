@@ -1,0 +1,24 @@
+hooks:
+- name: Prepare working directories
+  type: outer-pre-chroot
+  commands:
+    - mkdir -p "$MARKDEVKIT_WORKSPACE/overlay"
+    - install -Dm644 "$anise_config" "$MARKDEVKIT_ROOTFS/etc/anise/anise.yaml"
+
+# Port of live-setup's build-iso-hook.sh for the Anise configuration layout.
+- name: Configure Anise for the installed system
+  type: inner-chroot
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      yq4 -i 'del(.finalizer_envs, .general.spinner_ms) | .general.spinner_charset = 39' /etc/anise/anise.yaml
+      mkdir -p /etc/anise/config.protect.d
+      printf 'name: etc_conf\ndirs: ["/etc/"]\n' > /etc/anise/config.protect.d/01_etc.yml
+
+{{ if .Values.live_media_mount }}
+- name: Point Calamares at the mounted live media
+  type: inner-chroot
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - yq4 -i '.unpack[0].source = "{{ .Values.live_media_mount }}/{{ .Values.squash_file }}"' /etc/calamares/modules/unpackfs.conf
+{{ end }}

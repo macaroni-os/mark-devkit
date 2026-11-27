@@ -1,0 +1,38 @@
+hooks:
+- name: Prepare the Vipnix boot tree and initramfs
+  type: outer-create-iso
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      set -o pipefail
+      cd "$MARKDEVKIT_ISOWORK"
+      mkdir initramfs
+      curl -fsSL https://vipnix.com.br/src-livecd/isoroot-livecd-vipnix-3.2.tar.bz2 -o isoroot.tar.bz2
+      echo 'f9cad03db9de03158903f01fcce86e99d23aab37782581041810ba446c487fa1  isoroot.tar.bz2' | sha256sum -c
+      tar -xjf isoroot.tar.bz2
+      cd initramfs
+      xz -dc ../isoroot/funtoo.igz | cpio --quiet -idmu --no-absolute-filenames
+
+- name: Repack the initramfs and build the GRUB rescue image
+  type: outer-create-iso
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      set -o pipefail
+      live="$MARKDEVKIT_WORKSPACE/$live_dir"
+      cd "$MARKDEVKIT_ISOWORK/initramfs"
+      mkdir -p lib/modules lib/firmware
+      cp -a "$live/lib/modules/." lib/modules/
+      cp -a "$live/lib/firmware/." lib/firmware/
+      iso="$MARKDEVKIT_ISOWORK/isoroot"
+      find . -print0 | cpio --null -o -H newc | xz --check=crc32 --x86 --lzma2 > "$iso/funtoo.igz"
+      cp -L "$live/boot/$kernel_file" "$iso/kernel-funtoo"
+      cd "$iso"
+      touch "$live/customized" customized
+      mksquashfs "$live" "$squash_file" -noappend
+      md5sum "$squash_file" > "$squash_file.md5"
+      {{ if eq .Values.squash_file "rootfs.squashfs" -}}
+      sed -i -e 's|loop=/image.squashfs|loop=/rootfs.squashfs|g' \
+        -e 's|LiveCD VIPNIX|Macaroni Phoenix|g' boot/grub/grub.cfg
+      {{ end -}}
+      grub-mkrescue -joliet -iso-level 3 -V "$iso_label" -o "$MARKDEVKIT_ISOFILE" "$iso"

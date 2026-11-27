@@ -1,0 +1,69 @@
+hooks:
+- name: Prepare kernel from the Anise rootfs
+  type: outer-create-iso
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      boot="$MARKDEVKIT_ISOWORK/isoroot/boot"
+      mkdir -p "$boot"
+      cp -L "$MARKDEVKIT_ROOTFS/boot/$kernel_file" "$boot/kernel.xz"
+
+- name: Copy packaged initrd and pack the live rootfs
+  type: outer-create-iso
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      cd "$MARKDEVKIT_ISOWORK/isoroot"
+      cp -L "$MARKDEVKIT_ROOTFS/boot/$initrd_file" boot/rootfs.xz
+      mksquashfs "$MARKDEVKIT_ROOTFS" rootfs.squashfs -noappend -b 1M -comp xz -Xbcj x86
+
+- name: Prepare Syslinux BIOS boot files
+  type: outer-create-iso
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      cd "$MARKDEVKIT_ISOWORK"
+      target=$(mktemp -d "$MARKDEVKIT_ISOWORK/bios.XXXXXX")
+      trap 'rm -rf -- "$target"' EXIT
+      cmd=(anise --config "$MARKDEVKIT_ROOTFS/etc/anise/anise.yaml" --system-target "$target")
+      "${cmd[@]}" repo update
+      "${cmd[@]}" install -y {{ range .Values.boot_repos }}{{ . | quote }} {{ end }}
+      "${cmd[@]}" repo update
+      "${cmd[@]}" install -y {{ range .Values.bios_packages }}{{ . | quote }} {{ end }}
+      cp -a "$target/boot/syslinux" isoroot/boot/
+      cp -a "$target/EFI" isoroot/
+
+- name: Prepare systemd-boot UEFI image
+  type: outer-create-iso
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      cd "$MARKDEVKIT_ISOWORK"
+      target=$(mktemp -d "$MARKDEVKIT_ISOWORK/uefi.XXXXXX")
+      trap 'rm -rf -- "$target"' EXIT
+      cmd=(anise --config "$MARKDEVKIT_ROOTFS/etc/anise/anise.yaml" --system-target "$target")
+      "${cmd[@]}" repo update
+      "${cmd[@]}" install -y {{ range .Values.boot_repos }}{{ . | quote }} {{ end }}
+      "${cmd[@]}" repo update
+      "${cmd[@]}" install -y {{ range .Values.uefi_packages }}{{ . | quote }} {{ end }}
+      mkdir -p esp/minimal/x86_64
+      cp -a "$target/EFI" "$target/loader" esp/
+      cp isoroot/boot/{kernel,rootfs}.xz esp/minimal/x86_64/
+      # Allow for FAT allocation tables, clusters and directory entries.
+      size=$(du -sb esp | cut -f1)
+      truncate -s "$((size + size / 10 + 16 * 1024 * 1024))" isoroot/boot/uefi.img
+      mkfs.vfat isoroot/boot/uefi.img
+      mcopy -i isoroot/boot/uefi.img -s esp/* ::/
+
+- name: Generate hybrid ISO
+  type: outer-create-iso
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      cd "$MARKDEVKIT_ISOWORK"
+      xorriso -as mkisofs -volid "$iso_label" \
+        -isohybrid-mbr isoroot/boot/syslinux/isohdpfx.bin \
+        -c boot/syslinux/boot.cat -b boot/syslinux/isolinux.bin \
+        -no-emul-boot -boot-load-size 4 -boot-info-table \
+        -eltorito-alt-boot -e boot/uefi.img -no-emul-boot -isohybrid-gpt-basdat \
+        -o "$MARKDEVKIT_ISOFILE" isoroot

@@ -1,0 +1,19 @@
+hooks:
+- name: Prepare the live system with Portage
+  type: inner-chroot
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      source /etc/profile
+      printf '[global]\nrelease = mark-iii\npython_kit_profile = mark\nsync_base_url = https://github.com/macaroni-os/{repo}\n' > /etc/ego.conf
+      ego sync
+      ego profile arch x86-64bit
+      ego profile build mark
+      ego profile subarch generic_64
+      ego profile flavor desktop
+      mkdir -p /etc/portage/package.use
+      echo 'sys-kernel/debian-sources binary -lvm' > /etc/portage/package.use/live-kernel
+      emerge --oneshot sys-kernel/debian-sources sys-kernel/linux-firmware sys-process/htop
+      kernels=(/boot/vmlinuz-debian-x86_64*)
+      test "${#kernels[@]}" -eq 1 && test -f "${kernels[0]}" || exit 1
+      ln -sf "$(basename "${kernels[0]}")" /boot/kernel-funtoo

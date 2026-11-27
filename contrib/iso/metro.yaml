@@ -1,0 +1,199 @@
+version: "1.0"
+jobs:
+- name: phoenix-geniso
+  workspacedir: ./work/phoenix-geniso
+  source: &phoenix
+    type: anise
+    anise_config: &desktop_config ./anise-desktop.yaml
+    anise_repos: &repos
+      - repository/mark-dev
+      - repository/macaroni-phoenix-dev
+      - repository/macaroni-commons-dev
+    anise_packages:
+      - app-admin/anise
+      - app-admin/macaronictl
+      - app-admin/whip
+      - app-admin/entities
+      - app-misc/yq-go
+      - app-misc/jq
+      - macaroni/live-setup
+      - macaroni/skel-phoenix
+      - macaroni-release/phoenix
+      - system/macaroni-funtoo-calamares
+      - sys-apps/lsb-release
+      - virtual/sh
+      - virtual/base
+      - virtual/openrc
+      - virtual/gnome
+      - virtual/grub
+      - virtual-entities/base
+      - www-client/firefox-bin
+      - gnome-shell
+      - gdm
+      - gnome-base/gnome-desktop
+      - gnome-session
+      - gnome-control-center
+      - gnome-power-manager
+      - xdg-desktop-portal-gnome
+      - gnome-terminal
+      - gnome-backgrounds
+      - net-wireless-3/gnome-bluetooth
+      - gnome-weather
+      - gnome-tweaks
+      - gnome-system-monitor
+      - gst-plugins-bad
+      - net-libs-1.0/rest
+      - evolution-data-server
+      - libdazzle
+      - app-crypt/gcr
+      - media-fonts/font-adobe-100dpi
+      - media-fonts/font-adobe-75dpi
+      - media-fonts/font-adobe-utopia-100dpi
+      - media-fonts/font-adobe-utopia-75dpi
+      - media-fonts/font-bh-100dpi
+      - media-fonts/font-bh-75dpi
+      - media-fonts/font-bh-lucidatypewriter-100dpi
+      - media-fonts/font-bh-lucidatypewriter-75dpi
+      - media-fonts/font-bitstream-100dpi
+      - media-fonts/font-bitstream-75dpi
+      - media-fonts/sedgwick-ave-display
+      - vim
+      - vim-core
+      - diffutils
+      - kernel-6.12/macaroni-full
+      - kernel-6.12/macaroni-modules
+      - kernel-6.12/macaroni-initramfs
+      - kernel-6.12/zfs-kmod
+      - kernel-6.12/virtualbox-guest-additions
+      - kernel-6.12/nvidia-565-kernel-modules
+      - sys-kernel/linux-firmware
+      - sys-kernel/dracut
+      - sys-fs/mdadm
+      - sys-apps/shadow
+      - sys-apps/iproute2
+      - sys-apps/corenetwork
+      - net-misc/dhcpcd
+      - net-libs/libmnl
+      - gnome-extra/polkit-gnome
+      - sys-process/procps
+      - sys-process/htop
+      - sys-apps/ethtool
+      - sys-apps/less
+      - sys-apps/which
+      - net-wireless/wpa_supplicant
+      - net-wireless/wireless-regdb
+      - sys-fs/eudev
+      - sys-apps/kbd
+      - sys-apps/net-tools
+      - sys-fs/dosfstools
+      - sys-boot/efibootmgr
+      - sys-fs/btrfs-progs
+      - sys-fs/xfsprogs
+      - sys-fs/zfs
+      - app-antivirus/lkrg
+      - sys-block/zram-init
+      - sys-boot/plymouth
+      - sys-boot/plymouth-openrc-plugin
+      - x11-themes/plymouth-macaroni
+      - x11-apps/setxkbmap
+      - x11-apps/xrandr
+      - x11-drivers/xf86-video-vmware
+      - x11-drivers/xf86-video-nouveau
+      - x11-drivers/xf86-video-fbdev
+      - x11-drivers/xf86-video-ati
+      - x11-drivers/xf86-video-amdgpu
+      - x11-drivers/xf86-video-intel
+      - x11-drivers/xf86-video-vbox
+      - x11-drivers/xf86-video-vesa
+      - x11-base/xorg-drivers
+      - x11-drivers/xf86-input-mouse
+      - x11-drivers/xf86-input-synaptics
+      - x11-drivers/xf86-input-vmmouse
+      - x11-drivers/xf86-input-wacom
+      - x11-drivers/xf86-input-keyboard
+      - x11-drivers/xf86-input-evdev
+      - x11-drivers-565/nvidia-drivers
+      - net-misc/wget
+      - media-fonts/encodings
+      - dev-lang-68/spidermonkey
+      - dev-libs-2/libsigc++
+      - dev-cpp-1/cairomm
+      - dev-cpp/cairomm
+      - sys-fs-3/fuse
+      - sys-fs/fuse
+      - dev-libs-1/apr-util
+      - dev-libs/libverto
+      - dev-libs/libaio
+      - x11-libs-2/gtk+
+      - sys-libs-5.3/db
+      - dev-libs/inih
+      - x11-libs/xcb-util-wm
+      - x11-libs/xcb-util-image
+      - x11-libs/xcb-util-renderutil
+      - dev-qt-6/qtwayland
+      - sys-libs/libutempter
+      - repository/macaroni-commons
+      - sys-devel/llvm-common
+      - llvm
+      - sys-apps/gentoo-functions
+      - pinentry-gnome
+      - gnome-software
+      - flatpak
+  output:
+    type: iso
+    dir: ./output
+    name: 'Macaroni-Phoenix-Gnome-Dev-0.{{ now | date "20060102" }}.iso'
+  options:
+    anise_config: *desktop_config
+    kernel_file: bzImage
+    initrd_file: Initrd
+    boot_repos: *repos
+    bios_packages: [live/syslinux, system/macaroni-live-boot]
+    uefi_packages: [live/systemd-boot, system/macaroni-live-boot]
+    iso_label: ISOIMAGE
+  hooks_basedir: hooks
+  hooks_files:
+    - phoenix-live.yml
+    - geniso.yml
+    - checksum.yml
+
+- name: vipnix
+  workspacedir: ./work/vipnix
+  source:
+    type: http
+    uri: https://vipnix.com.br/src-livecd/files/stage3-latest.tar.xz
+    target: ./downloads/vipnix-stage3-latest.tar.xz
+  output:
+    type: iso
+    dir: ./output
+    name: 'vipnix-livecd-x86_64-{{ now | date "20060102" }}.iso'
+  options:
+    iso_label: vipnix-livecd
+    live_dir: rootfs
+    kernel_file: kernel-funtoo
+    squash_file: image.squashfs
+  hooks_basedir: hooks
+  hooks_files:
+    - vipnix-stage.yml
+    - vipnix-boot.yml
+    - checksum.yml
+
+- name: phoenix-grub
+  workspacedir: ./work/phoenix-grub
+  source: *phoenix
+  output:
+    type: iso
+    dir: ./output
+    name: 'Macaroni-Phoenix-Gnome-GRUB-{{ now | date "20060102" }}.iso'
+  options:
+    iso_label: Macaroni-Phoenix
+    live_dir: rootfs
+    live_media_mount: /live/cdrom
+    anise_config: *desktop_config
+    kernel_file: bzImage
+    squash_file: rootfs.squashfs
+  hooks_basedir: hooks
+  hooks_files:
+    - phoenix-live.yml
+    - vipnix-boot.yml
+    - checksum.yml
