@@ -35,7 +35,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 		job.Name))
 
 	m.Logger.Info(fmt.Sprintf(
-		":lens:Validating specs..."))
+		":magnifying_glass_tilted_left:Validating specs..."))
 
 	err = job.Validate()
 	if err != nil {
