@@ -675,7 +675,7 @@ and later elaborated.
 
 # Metro run
 
-The command `metro run` replace the Funtoo *metro* tool and permit to generate Stage tarballs.
+The `metro run` command replaces the Funtoo *metro* tool and builds stage tarballs and live ISO images.
 
 ```
 $> mark-devkit metro run --help
@@ -705,4 +705,43 @@ Global Flags:
 ```
 
 See [mark-stages](https://github.com/macaroni-os/mark-stages) repository for the documentation.
+
+## Live ISO images
+
+Set the job output to the final ISO file:
+
+```yaml
+output:
+  type: iso
+  dir: ./output
+  name: phoenix.iso
+```
+
+During the packer phase, Metro runs `outer-create-iso` hooks on the host in declaration order.
+Use `MARKDEVKIT_ISOWORK` for temporary boot files and write the image to `MARKDEVKIT_ISOFILE`.
+After the hooks succeed, An `outer-post-output` hook can then generate its checksum.
+
+An `inner-chroot` hook uses `workspacedir/rootfs` by default. Set `chroot_dir` on the hook
+to select another prepared directory relative to `workspacedir`. For example, the Vipnix
+job uses `chroot_dir: rootfs/stage3` to run Portage inside the extracted stage3.
+
+**Build permissions.** Run the build as root on a Linux host or in a container that permits
+chroot, filesystem mounts and bind mounts. UID 0 inside an unprivileged container can still
+receive `Failed mounting proc on rootfs: operation not permitted` when Anise runs package
+finalizers. If that happens, the job stops before ISO generation.
+
+The examples include `phoenix-geniso` (Anise with Syslinux and systemd-boot), `vipnix`
+(Portage with GRUB), and `phoenix-grub` (Anise with the Vipnix GRUB workflow).
+To build the Anise/GRUB example from the repository root:
+
+```sh
+cd contrib/iso
+mark-devkit metro run --specfile metro.yaml --job phoenix-geniso
+mark-devkit metro run --specfile metro.yaml --job vipnix
+mark-devkit metro run --specfile metro.yaml --job phoenix-grub
+
+```
+
+The ISO and its SHA-256 checksum are written to `contrib/iso/output/`. See the
+[Metro job definitions](contrib/iso/metro.yaml) for the complete recipes.
 
