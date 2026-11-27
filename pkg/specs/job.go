@@ -24,6 +24,19 @@ func (j *JobRendered) Json() ([]byte, error) {
 	return json.Marshal(j)
 }
 
+func (j *JobRendered) GetCreateISOHooks() *[]*Hook {
+	ans := []*Hook{}
+	for _, hf := range j.HookFile {
+		for idx, h := range hf.Hooks {
+			if h.Type == HookOuterCreateISO {
+				ans = append(ans, &hf.Hooks[idx])
+			}
+		}
+	}
+
+	return &ans
+}
+
 func (j *JobRendered) GetPostOutputHooks() *[]*Hook {
 	ans := []*Hook{}
 	for _, hf := range j.HookFile {
@@ -125,6 +138,39 @@ func (j *JobRendered) GetBindsMap() map[string]string {
 	}
 
 	return ans
+}
+
+func (j *JobRendered) Validate() error {
+
+	if j.Source.Type == "" {
+		return fmt.Errorf("Source type invalid")
+	}
+
+	if j.Output.Type == "" {
+		return fmt.Errorf("Output type invalid")
+	}
+
+	if j.Output.Name == "" || j.Output.Dir == "" {
+		return fmt.Errorf("Output dir or name invalid")
+	}
+
+	return nil
+}
+
+func (j *Job) MergeRuntimeOptions(opts []string) error {
+	for idx := range opts {
+		str := opts[idx]
+		if strings.Index(str, "=") < 0 {
+			return fmt.Errorf("Invalid KV %s without =.", str)
+		}
+
+		key := str[0:strings.Index(str, "=")]
+		value := str[strings.Index(str, "=")+1:]
+
+		j.Options[key] = value
+	}
+
+	return nil
 }
 
 func (j *Job) Render(specfile string) (*JobRendered, error) {

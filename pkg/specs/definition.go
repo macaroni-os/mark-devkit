@@ -16,6 +16,7 @@ const (
 	HookOuterChroot     = "outer-chroot"
 	HookOuterPostChroot = "outer-post-chroot"
 	HookOuterPreChroot  = "outer-pre-chroot"
+	HookOuterCreateISO  = "outer-create-iso"
 	HookOuterPostOutput = "outer-post-output"
 
 	HookOuterOnFail = "outer-on-fail"
@@ -83,7 +84,8 @@ type Hook struct {
 	Commands    []string `yaml:"commands,omitempty" json:"commands,omitempty"`
 	Entrypoint  []string `yaml:"entrypoint,omitempty" json:"entrypoint,omitempty"`
 
-	Binds []Bind `yaml:"chroot_binds,omitempty" json:"chroot_binds,omitempty"`
+	ChrootDir string `yaml:"chroot_dir,omitempty" json:"chroot_dir,omitempty"`
+	Binds     []Bind `yaml:"chroot_binds,omitempty" json:"chroot_binds,omitempty"`
 }
 
 type HookFile struct {

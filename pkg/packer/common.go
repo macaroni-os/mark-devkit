@@ -28,6 +28,8 @@ func (p *Packer) Produce(rootfsdir string, out *specs.JobOutput) error {
 	switch out.Type {
 	case "file":
 		err = p.createTarball(rootfsdir, out)
+	case "iso":
+		err = p.checkISO(out)
 	default:
 		err = fmt.Errorf("Output type %s not supported!", out.Type)
 	}

@@ -6,7 +6,6 @@ package packer
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -15,18 +14,10 @@ import (
 	executor "github.com/geaaru/tar-formers/pkg/executor"
 	tarf_specs "github.com/geaaru/tar-formers/pkg/specs"
 	tarf_tools "github.com/geaaru/tar-formers/pkg/tools"
-	"github.com/macaroni-os/macaronictl/pkg/utils"
 )
 
 func (p *Packer) createTarball(rootfsdir string, out *specs.JobOutput) error {
 	var err error
-	// Create target directory if doesn't exist
-	if !utils.Exists(out.Dir) {
-		err = os.MkdirAll(out.Dir, os.ModePerm)
-		if err != nil {
-			return err
-		}
-	}
 
 	p.Logger.Info(
 		":construction:Creating tarball...",

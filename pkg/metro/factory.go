@@ -34,6 +34,14 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 		":rocket:Starting job %s...",
 		job.Name))
 
+	m.Logger.Info(fmt.Sprintf(
+		":lens:Validating specs..."))
+
+	err = job.Validate()
+	if err != nil {
+		return err
+	}
+
 	// Prepare rootfs
 	rootfsdir := filepath.Join(job.WorkspaceDir, "rootfs")
 	m.Logger.Info(fmt.Sprintf(":screwdriver:Preparing rootfs %s...",
@@ -66,7 +74,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 	// Ensure that job chroot binds exists
 	for _, bind := range job.ChrootBinds {
 		if !utils.Exists(bind.Source) {
-			err := os.MkdirAll(bind.Source, os.ModePerm)
+			err = os.MkdirAll(bind.Source, os.ModePerm)
 			if err != nil {
 				return err
 			}
@@ -94,6 +102,38 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 	envMap["MARKDEVKIT_VERSION"] = specs.MARKDEVKIT_VERSION
 	envMap["MARKDEVKIT_WORKSPACE"] = job.WorkspaceDir
 	envMap["MARKDEVKIT_ROOTFS"] = rootfsdir
+	envMap["MARKDEVKIT_OUTPUTDIR"] = job.Output.Dir
+	envMap["MARKDEVKIT_OUTPUTNAME"] = job.Output.Name
+
+	// Create target directory if doesn't exist
+	if !utils.Exists(job.Output.Dir) {
+		err = os.MkdirAll(job.Output.Dir, os.ModePerm)
+		if err != nil {
+			return err
+		}
+	}
+
+	if job.Output.Type == "iso" {
+		isoWork := filepath.Join(job.WorkspaceDir, "iso-staging")
+		if opts.CleanupRootfs {
+			defer os.RemoveAll(isoWork)
+		}
+
+		envMap["MARKDEVKIT_ISOWORK"] = isoWork
+		envMap["MARKDEVKIT_ISOFILE"] = filepath.Join(
+			job.Output.Dir, job.Output.Name,
+		)
+
+		// Cleanup previous ISO if it's present.
+		err = os.Remove(envMap["MARKDEVKIT_ISOFILE"])
+		if os.IsNotExist(err) {
+			err = nil
+		}
+		if err != nil {
+			return err
+		}
+
+	}
 
 	// Get TERM and COLORTERM from env
 	// TODO: I haven't find a complete workaround to
@@ -117,7 +157,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 		if len(*preSourcerHooks) > 0 {
 
 			for _, hook := range *preSourcerHooks {
-				err := m.runHook(job, hook, rootfsdir,
+				err = m.runHook(job, hook, rootfsdir,
 					hostExecutor, fchrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
@@ -159,7 +199,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 		if len(*preChrootHooks) > 0 {
 
 			for _, hook := range *preChrootHooks {
-				err := m.runHook(job, hook, rootfsdir,
+				err = m.runHook(job, hook, rootfsdir,
 					hostExecutor, fchrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
@@ -181,7 +221,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 				if h.Type == specs.HookInnerChroot ||
 					h.Type == specs.HookOuterChroot {
 
-					err := m.runHook(job, &h, rootfsdir,
+					err = m.runHook(job, &h, rootfsdir,
 						hostExecutor, fchrootExecutor,
 						stdOutWriter, stdErrWriter,
 						&envMap,
@@ -201,7 +241,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 		postChrootHooks := job.GetPostChrootHooks()
 		if len(*postChrootHooks) > 0 {
 			for _, hook := range *postChrootHooks {
-				err := m.runHook(job, hook, rootfsdir,
+				err = m.runHook(job, hook, rootfsdir,
 					hostExecutor, fchrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
@@ -216,10 +256,28 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 			}
 
 		}
+
+		if job.Output.Type == "iso" {
+			hooks := job.GetCreateISOHooks()
+			for _, hook := range *hooks {
+				err = m.runHook(job, hook, rootfsdir,
+					hostExecutor, fchrootExecutor,
+					stdOutWriter, stdErrWriter,
+					&envMap,
+				)
+				if err != nil {
+					m.runOnFailHooks(job, rootfsdir,
+						hostExecutor, stdOutWriter, stdErrWriter,
+						&envMap,
+					)
+					return err
+				}
+			}
+		}
+
 	}
 
 	if !opts.SkipPacker {
-		// Generate tarball
 		packerHandler := packer.NewPacker(m.Config)
 		err = packerHandler.Produce(rootfsdir, &job.Output)
 		if err != nil {
@@ -230,14 +288,12 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 			return err
 		}
 
-		// Run post chroot hooks
+		// Run post output hooks
 		postOutputHooks := job.GetPostOutputHooks()
 		if len(*postOutputHooks) > 0 {
-			envMap["MARKDEVKIT_OUTPUTDIR"] = job.Output.Dir
-			envMap["MARKDEVKIT_OUTPUTNAME"] = job.Output.Name
 
 			for _, hook := range *postOutputHooks {
-				err := m.runHook(job, hook, rootfsdir,
+				err = m.runHook(job, hook, rootfsdir,
 					hostExecutor, fchrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
@@ -314,7 +370,8 @@ func (m *Metro) runHook(job *specs.JobRendered, hook *specs.Hook,
 		fmt.Sprintf(":magic_wand:>>> Running hook %s",
 			hook.Name))
 
-	if hook.Type == specs.HookOuterPostChroot ||
+	if hook.Type == specs.HookOuterCreateISO ||
+		hook.Type == specs.HookOuterPostChroot ||
 		hook.Type == specs.HookOuterPreChroot ||
 		hook.Type == specs.HookOuterPreSourcer ||
 		hook.Type == specs.HookOuterPostOutput {
@@ -336,6 +393,12 @@ func (m *Metro) runHook(job *specs.JobRendered, hook *specs.Hook,
 		}
 
 	} else {
+		if hook.Type == specs.HookInnerChroot && hook.ChrootDir != "" {
+			if !filepath.IsLocal(hook.ChrootDir) {
+				return fmt.Errorf("Hook %s requires a workspace-relative chroot_dir", hook.Name)
+			}
+			rootfsdir = filepath.Join(job.WorkspaceDir, hook.ChrootDir)
+		}
 		binds := job.GetBindsMap()
 
 		if len(hook.Binds) > 0 {
