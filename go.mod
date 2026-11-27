@@ -6,7 +6,7 @@ require (
 	code.forgejo.org/f3/gof3/v3 v3.11.39
 	github.com/flosch/pongo2/v6 v6.1.0
 	github.com/geaaru/pkgs-checker v0.17.0
-	github.com/geaaru/rest-guard v0.8.0
+	github.com/geaaru/rest-guard v0.8.1
 	github.com/geaaru/tar-formers v0.10.8
 	github.com/go-git/go-git/v5 v5.19.2
 	github.com/google/go-github/v74 v74.0.0

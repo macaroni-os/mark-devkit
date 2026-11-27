@@ -114,7 +114,7 @@ github.com/fxamacker/cbor/v2
 # github.com/geaaru/pkgs-checker v0.17.0
 ## explicit; go 1.26.0
 github.com/geaaru/pkgs-checker/pkg/gentoo
-# github.com/geaaru/rest-guard v0.8.0
+# github.com/geaaru/rest-guard v0.8.1
 ## explicit; go 1.25.0
 github.com/geaaru/rest-guard/pkg/guard
 github.com/geaaru/rest-guard/pkg/specs

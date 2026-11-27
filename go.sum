@@ -63,6 +63,8 @@ github.com/geaaru/pkgs-checker v0.17.0 h1:S4ayTYVqXU/CNH1JVYJFRyS5ENwTbUreacf8oj
 github.com/geaaru/pkgs-checker v0.17.0/go.mod h1:h0JqE+hMsCjfi+XmroILPr/qknXpUHEN9s5FdJX/4bE=
 github.com/geaaru/rest-guard v0.8.0 h1:HG63CT9syBCWJL3f1maNlDsJ+7szBXFY9MvGAjZ5mUY=
 github.com/geaaru/rest-guard v0.8.0/go.mod h1:PSOZQkftUQRBX4JyCpVYlqOMOJu8D0qTpa0bwHGY4xg=
+github.com/geaaru/rest-guard v0.8.1 h1:Q0eQPHKIYUyGB2WOUqbjcrxz+YgHTlIaGBqMCyvx7pM=
+github.com/geaaru/rest-guard v0.8.1/go.mod h1:PSOZQkftUQRBX4JyCpVYlqOMOJu8D0qTpa0bwHGY4xg=
 github.com/geaaru/tar-formers v0.10.7 h1:DwvHdCQtgIZN7TtgauimqWrMJApM7dattMIs+ZOlrjs=
 github.com/geaaru/tar-formers v0.10.7/go.mod h1:chiJKjyO+DZOJRyZbA7ZakdSCxKw+CABEEa6kdQwLdI=
 github.com/geaaru/tar-formers v0.10.8 h1:kwXM7cWayei5uCM7kFlaG5x7Mf2DDmwkbIzOe0pP1xE=
