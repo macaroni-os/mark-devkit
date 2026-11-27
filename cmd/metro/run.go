@@ -47,6 +47,7 @@ func RunJobCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 			skipSourcePhase, _ := cmd.Flags().GetBool("skip-source-phase")
 			skipPackerPhase, _ := cmd.Flags().GetBool("skip-packer-phase")
 			skipHooksPhase, _ := cmd.Flags().GetBool("skip-hooks-phase")
+			options, _ := cmd.Flags().GetStringArray("option")
 
 			log.Info(fmt.Sprintf(":guard:Loading specfile %s", specfile))
 
@@ -60,6 +61,13 @@ func RunJobCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 			if j == nil {
 				log.Fatal(fmt.Sprintf("No job with name %s found",
 					job))
+			}
+
+			if len(options) > 0 {
+				err = j.MergeRuntimeOptions(options)
+				if err != nil {
+					log.Fatal(err.Error())
+				}
 			}
 
 			jrender, err := j.Render(specfile)
@@ -101,6 +109,8 @@ func RunJobCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 		"Skip hooks executions. For development only.")
 	flags.Bool("fchroot-debug", false, "Enable debug on fchroot.")
 	flags.Bool("quiet", false, "Avoid to see the hooks command output.")
+	flags.StringArray("option", []string{},
+		"Add runtime options for the job.")
 
 	return cmd
 }
