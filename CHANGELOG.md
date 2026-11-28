@@ -1,3 +1,17 @@
+# Release 0.37.0 - Nov 28, 2026
+
+* update vendor github.com/geaaru/tar-formers@v0.10.11
+
+* update vendor github.com/geaaru/rest-guard/pkg/specs@v0.8.1 (macaroni-os/mark-issues#317)
+
+* metro run: add `--option` flag support
+
+* metro run: add support for outer-create-iso hook and chroot_dir attribute.
+
+# Release 0.36.1 - Nov 5, 2026
+
+* update vendor github.com/geaaru/tar-formers@v0.10.8
+
 # Release 0.36.0 - Nov 3, 2026
 
 * update vendor github.com/geaaru/pkgs-checker@v0.17.0
