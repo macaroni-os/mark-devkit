@@ -226,6 +226,38 @@ jobs:
     live_dir: rootfs
     kernel_file: kernel-funtoo
     squash_file: image.squashfs
+  environments:
+    - key: "SHELL"
+      value: "/bin/bash"
+    - key: "MAKEOPTS"
+      value: "-j9"
+    - key: "FEATURES"
+      value: "-pid-sandbox -network-sandbox -sandbox -usersandbox -ipc-sandbox -selinux -sesandbox"
+    - key: "EMERGE_WARNING_DELAY"
+      value: "0"
+    - key: "CLEAN_DELAY"
+      value: "0"
+    - key: "EBEEP_IGNORE"
+      value: "0"
+    - key: "EPAUSE_IGNORE"
+      value: "0"
+    - key: "CONFIG_PROTECT"
+      value: "-* /etc/locale.gen /etc/ego.conf"
+    - key: "UNINSTALL_IGNORE"
+      value: "/etc/portage/*"
+    - key: "DISTDIR"
+      value: "/var/cache/portage/distfiles"
+    - key: "PKGDIR"
+      value: "/var/tmp/cache/package"
+    - key: "eopts"
+      value: "--jobs=4 --load-average=4 --keep-going=n --usepkg --with-bdeps=y --buildpkg"
+    - key: "GENTOO_MIRRORS"
+      value: "https://distfiles.macaronios.org/mark-distfiles/ https://distfiles.macaronios.org https://dl.macaronios.org/repos/distfiles"
+    # Fix rstman issues setting LANG
+    # locale.Error: unsupported locale setting
+    - key: "LANG"
+      value: "C.UTF-8"
+
   hooks_basedir: hooks
   hooks_files:
     - vipnix-stage.yml

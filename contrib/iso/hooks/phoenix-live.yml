@@ -3,7 +3,7 @@ hooks:
 - type: "outer-pre-chroot"
   name: "prepare-rootfs"
   description: |
-    Fetch binds directory
+    Prepare rootfs
   entrypoint:
     - /bin/bash
     - -c

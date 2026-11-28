@@ -1,4 +1,27 @@
 hooks:
+
+- type: "outer-pre-chroot"
+  name: "prepare-rootfs"
+  description: |
+    Prepare rootfs
+  entrypoint:
+    - /bin/bash
+    - -c
+  commands:
+    - |-
+      mkdir -p ${MARKDEVKIT_ROOTFS}/proc || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/sys || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/dev || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/tmp || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/var/tmp || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/var/cache || exit 1
+    - >-
+      chmod a+rx ${MARKDEVKIT_ROOTFS}/
+      ${MARKDEVKIT_ROOTFS}/var
+      ${MARKDEVKIT_ROOTFS}/var/tmp
+      ${MARKDEVKIT_ROOTFS}/var/cache &&
+      chmod a+rwx ${MARKDEVKIT_ROOTFS}/tmp
+
 - name: Prepare the live system with Portage
   type: inner-chroot
   entrypoint: [ /bin/bash, -ec ]
