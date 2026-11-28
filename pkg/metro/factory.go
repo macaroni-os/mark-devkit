@@ -133,6 +133,12 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 			return err
 		}
 
+		// Ensure isowork directory presence
+		err = os.MkdirAll(isoWork, os.ModePerm)
+		if err != nil {
+			return err
+		}
+
 	}
 
 	// Get TERM and COLORTERM from env
