@@ -1,19 +1,33 @@
 hooks:
+
+- type: "outer-pre-chroot"
+  name: "prepare-rootfs"
+  description: |
+    Fetch binds directory
+  entrypoint:
+    - /bin/bash
+    - -c
+  commands:
+    - |-
+      mkdir -p ${MARKDEVKIT_ROOTFS}/proc || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/sys || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/dev || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/tmp || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/var/tmp || exit 1
+      mkdir -p ${MARKDEVKIT_ROOTFS}/var/cache || exit 1
+    - >-
+      chmod a+rx ${MARKDEVKIT_ROOTFS}/
+      ${MARKDEVKIT_ROOTFS}/var
+      ${MARKDEVKIT_ROOTFS}/var/tmp
+      ${MARKDEVKIT_ROOTFS}/var/cache &&
+      chmod a+rwx ${MARKDEVKIT_ROOTFS}/tmp
+
+
 - name: Prepare working directories
   type: outer-pre-chroot
   commands:
     - mkdir -p "$MARKDEVKIT_WORKSPACE/overlay"
     - install -Dm644 "$anise_config" "$MARKDEVKIT_ROOTFS/etc/anise/anise.yaml"
-
-# Port of live-setup's build-iso-hook.sh for the Anise configuration layout.
-- name: Configure Anise for the installed system
-  type: inner-chroot
-  entrypoint: [ /bin/bash, -ec ]
-  commands:
-    - |
-      yq4 -i 'del(.finalizer_envs, .general.spinner_ms) | .general.spinner_charset = 39' /etc/anise/anise.yaml
-      mkdir -p /etc/anise/config.protect.d
-      printf 'name: etc_conf\ndirs: ["/etc/"]\n' > /etc/anise/config.protect.d/01_etc.yml
 
 {{ if .Values.live_media_mount }}
 - name: Point Calamares at the mounted live media

@@ -1,4 +1,15 @@
 hooks:
+
+# Port of live-setup's build-iso-hook.sh for the Anise configuration layout.
+- name: Configure Anise for the installed system
+  type: inner-chroot
+  entrypoint: [ /bin/bash, -ec ]
+  commands:
+    - |
+      yq4 -i 'del(.finalizer_envs, .box, .repositories, .general.spinner_ms) | .general.spinner_charset = 39' /etc/anise/anise.yaml
+      mkdir -p /etc/anise/config.protect.d
+      printf 'name: etc_conf\ndirs: ["/etc/"]\n' > /etc/anise/config.protect.d/01_etc.yml
+
 - name: Prepare kernel from the Anise rootfs
   type: outer-create-iso
   entrypoint: [ /bin/bash, -ec ]

@@ -6,6 +6,7 @@ jobs:
     type: anise
     anise_config: &desktop_config ./anise-desktop.yaml
     anise_repos: &repos
+      - repository/macaroni-repo-index
       - repository/mark-dev
       - repository/macaroni-phoenix-dev
       - repository/macaroni-commons-dev
@@ -16,18 +17,24 @@ jobs:
       - app-admin/entities
       - app-misc/yq-go
       - app-misc/jq
-      - macaroni/live-setup
+
+      - macaroni/live-setup-gnome
       - macaroni/skel-phoenix
       - macaroni-release/phoenix
-      - system/macaroni-funtoo-calamares
+
       - sys-apps/lsb-release
+
       - virtual/sh
       - virtual/base
       - virtual/openrc
       - virtual/gnome
       - virtual/grub
+
       - virtual-entities/base
+      - pinentry-gnome
+
       - www-client/firefox-bin
+
       - gnome-shell
       - gdm
       - gnome-base/gnome-desktop
@@ -37,15 +44,17 @@ jobs:
       - xdg-desktop-portal-gnome
       - gnome-terminal
       - gnome-backgrounds
-      - net-wireless-3/gnome-bluetooth
       - gnome-weather
       - gnome-tweaks
       - gnome-system-monitor
+      - net-wireless-3/gnome-bluetooth
+
       - gst-plugins-bad
       - net-libs-1.0/rest
       - evolution-data-server
       - libdazzle
       - app-crypt/gcr
+
       - media-fonts/font-adobe-100dpi
       - media-fonts/font-adobe-75dpi
       - media-fonts/font-adobe-utopia-100dpi
@@ -57,23 +66,30 @@ jobs:
       - media-fonts/font-bitstream-100dpi
       - media-fonts/font-bitstream-75dpi
       - media-fonts/sedgwick-ave-display
+
       - vim
       - vim-core
       - diffutils
+
       - kernel-6.12/macaroni-full
       - kernel-6.12/macaroni-modules
       - kernel-6.12/macaroni-initramfs
       - kernel-6.12/zfs-kmod
       - kernel-6.12/virtualbox-guest-additions
       - kernel-6.12/nvidia-565-kernel-modules
+
       - sys-kernel/linux-firmware
       - sys-kernel/dracut
       - sys-fs/mdadm
+
+      - sys-block/zram-init
+
       - sys-apps/shadow
       - sys-apps/iproute2
       - sys-apps/corenetwork
       - net-misc/dhcpcd
       - net-libs/libmnl
+
       - gnome-extra/polkit-gnome
       - sys-process/procps
       - sys-process/htop
@@ -84,19 +100,27 @@ jobs:
       - net-wireless/wireless-regdb
       - sys-fs/eudev
       - sys-apps/kbd
+
+      - media-gfx/gnome-photos
+      - media-fonts/noto-emoji
+
       - sys-apps/net-tools
       - sys-fs/dosfstools
       - sys-boot/efibootmgr
+
       - sys-fs/btrfs-progs
       - sys-fs/xfsprogs
       - sys-fs/zfs
-      - app-antivirus/lkrg
-      - sys-block/zram-init
+
       - sys-boot/plymouth
       - sys-boot/plymouth-openrc-plugin
       - x11-themes/plymouth-macaroni
+
       - x11-apps/setxkbmap
       - x11-apps/xrandr
+
+      - metalog
+
       - x11-drivers/xf86-video-vmware
       - x11-drivers/xf86-video-nouveau
       - x11-drivers/xf86-video-fbdev
@@ -112,37 +136,67 @@ jobs:
       - x11-drivers/xf86-input-wacom
       - x11-drivers/xf86-input-keyboard
       - x11-drivers/xf86-input-evdev
+      - xwayland
       - x11-drivers-565/nvidia-drivers
+
       - net-misc/wget
+
       - media-fonts/encodings
-      - dev-lang-68/spidermonkey
+
+      - app-crypt-2/qca
+      - dev-cpp-2.36/atkmm
+      - dev-cpp/atkmm
+      - dev-cpp-3.0/gtkmm
+      - dev-cpp-4.0/gtkmm
+
+      # gjs-console, gjs (libmozjs-68)
+      - spidermonkey
+      # gnome-system-monitor, etc
       - dev-libs-2/libsigc++
       - dev-cpp-1/cairomm
       - dev-cpp/cairomm
+      # grub
       - sys-fs-3/fuse
       - sys-fs/fuse
+      # Apache
       - dev-libs-1/apr-util
-      - dev-libs/libverto
-      - dev-libs/libaio
-      - x11-libs-2/gtk+
-      - sys-libs-5.3/db
-      - dev-libs/inih
+
       - x11-libs/xcb-util-wm
       - x11-libs/xcb-util-image
       - x11-libs/xcb-util-renderutil
-      - dev-qt-6/qtwayland
+      - dev-python/pybind11
+
       - sys-libs/libutempter
-      - repository/macaroni-commons
+      - sys-apps/which
+
+      # Needed by /usr/lib64/dri/*.so
       - sys-devel/llvm-common
       - llvm
-      - sys-apps/gentoo-functions
-      - pinentry-gnome
+
+      - app-admin/ego
+      - app-portage/gentoolkit
+      - app-portage/elt-patches
+      - app-portage/portage-utils
+      - sys-apps/portage
+      - make
+      - m4
+      - gcc-config
+      - sys-devel-latest/autoconf
+
+      - gnome-extra/gnome-calculator
+      - gnome-extra/gnome-tweaks
       - gnome-software
       - flatpak
+      - sys-apps/man-pages
+
+      - openssh
+      - gnome-keyring
+      - seahorse
+
   output:
     type: iso
     dir: ./output
-    name: 'Macaroni-Phoenix-Gnome-Dev-0.{{ now | date "20060102" }}.iso'
+    name: 'Macaroni-Phoenix-Gnome-X11-Mark-0.{{ now | date "20060102" }}.iso'
   options:
     anise_config: *desktop_config
     kernel_file: bzImage

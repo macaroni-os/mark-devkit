@@ -45,12 +45,12 @@ subsets:
   enabled:
     # Enable this subset to
     # add portage metadata.
-    #- portage
-    #
+    - portage
+
     # Enable this subset to enable
     # installation of the
     # /usr/include/* files.
-    #- devel
+    - devel
 
     # Enable desktop subset
     - desktop
@@ -60,3 +60,10 @@ finalizer_envs:
     value: "1"
   - key: "FLATPAK_SETUP"
     value: "1"
+
+box:
+  backend: fchroot
+  fchroot_opts:
+    verbose: true
+    debug: false
+
