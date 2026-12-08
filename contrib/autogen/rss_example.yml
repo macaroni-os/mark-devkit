@@ -6,7 +6,7 @@ macaroni:
     category: net-misc
     rss:
       matcher: |-
-        pkg-(?P<version>\d+(?:\.\d+)+)(?:-rc\d+)?\.tar\.(gz|xz)$
+        pkg-(?P<version>\d+(?:\.\d+)+)\.tar\.(gz|xz)$
 
   packages:
     - pkg:
