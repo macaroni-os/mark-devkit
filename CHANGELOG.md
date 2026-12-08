@@ -1,3 +1,8 @@
+
+# Release 0.38.0 - Oct 8, 2026
+
+* add new `builtin-rss` generator (thanks @cuantor)
+
 # Release 0.37.0 - Nov 28, 2026
 
 * update vendor github.com/geaaru/tar-formers@v0.10.11
