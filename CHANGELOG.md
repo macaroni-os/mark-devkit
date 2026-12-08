@@ -1,7 +1,7 @@
 
 # Release 0.38.0 - Oct 8, 2026
 
-* add new `builtin-rss` generator (thanks @cuantor)
+* add new `builtin-rss` generator (thanks @cuantar)
 
 # Release 0.37.0 - Nov 28, 2026
 
