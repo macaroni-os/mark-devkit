@@ -12,6 +12,7 @@ const (
 	GeneratorBuiltinNoop       = "builtin-noop"
 	GeneratorBuiltinPypi       = "builtin-pypi"
 	GeneratorBuiltinJson       = "builtin-json"
+	GeneratorBuiltinRss        = "builtin-rss"
 
 	GeneratorCustom = "custom"
 
@@ -67,6 +68,7 @@ type AutogenAtom struct {
 	Forgejo           *AutogenGithubProps     `json:"forgejo,omitempty" yaml:"forgejo,omitempty"`
 	Gitlab            *AutogenGithubProps     `json:"gitlab,omitempty" yaml:"gitlab,omitempty"`
 	Dir               *AutogenDirlistingProps `json:"dir,omitempty" yaml:"dir,omitempty"`
+	Rss               *AutogenRssProps        `json:"rss,omitempty" yaml:"rss,omitempty"`
 	Python            *AutogenPythonOpts      `json:"-,inline" yaml:"-,inline"`
 	Json              *AutogenJsonProps       `json:"json,omitempty" yaml:"json,omitempty"`
 	Vars              map[string]interface{}  `json:"vars,omitempty" yaml:"vars,omitempty"`
@@ -137,6 +139,17 @@ type AutogenDirlistingProps struct {
 	Matcher         string `json:"matcher,omitempty" yaml:"matcher,omitempty"`
 	ExcludesMatcher string `json:"exclude,omitempty" yaml:"exclude,omitempty"`
 	IgnoreArtefacts *bool  `json:"ignore_artefacts,omitempty" yaml:"ignore_artefacts,omitempty"`
+}
+
+type AutogenRssProps struct {
+	Url                   string   `json:"url,omitempty" yaml:"url,omitempty"`
+	Matcher               string   `json:"matcher,omitempty" yaml:"matcher,omitempty"`
+	ArtifactPattern       string   `json:"artifact_pattern,omitempty" yaml:"artifact_pattern,omitempty"`
+	ExcludePatterns       []string `json:"exclude_patterns,omitempty" yaml:"exclude_patterns,omitempty"`
+	Exclude               []string `json:"exclude,omitempty" yaml:"exclude,omitempty"`
+	EnableDefaultExcludes *bool    `json:"enable_default_excludes,omitempty" yaml:"enable_default_excludes,omitempty"`
+	Mirrors               []string `json:"mirrors,omitempty" yaml:"mirrors,omitempty"`
+	IgnoreArtefacts       *bool    `json:"ignore_artefacts,omitempty" yaml:"ignore_artefacts,omitempty"`
 }
 
 type AutogenJsonProps struct {

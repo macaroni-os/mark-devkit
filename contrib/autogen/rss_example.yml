@@ -1,0 +1,30 @@
+global_settings:
+  generator: builtin-rss
+
+macaroni:
+  defaults:
+    category: net-misc
+    rss:
+      matcher: |-
+        pkg-(?P<version>\d+(?:\.\d+)+)(?:-rc\d+)?\.tar\.(gz|xz)$
+
+  packages:
+    - pkg:
+        rss:
+          url: https://sourceforge.net/projects/pkg/rss?path=/pkg
+          mirrors:
+            - https://mirror.example.org/projects/pkg/rss?path=/pkg
+          # Spec excludes fully replace the built-in defaults;
+          # enable_default_excludes: false disables them entirely.
+          exclude:
+            - '-w32-'
+            - '-linux-'
+
+        # Version policy stays in the shared pipeline.
+        transform:
+          - kind: regex
+            match: '^v'
+            replace: ''
+        exclude:
+          - '-snapshot'
+          - '-git-daily'

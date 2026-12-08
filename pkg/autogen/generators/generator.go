@@ -34,6 +34,8 @@ func NewGenerator(t string, opts map[string]string) (Generator, error) {
 		return NewCustomGenerator(opts), nil
 	case specs.GeneratorBuiltinJson:
 		return NewJsonGenerator(opts), nil
+	case specs.GeneratorBuiltinRss:
+		return NewRssGenerator(opts), nil
 	default:
 		return nil, fmt.Errorf("Invalid generator type %s", t)
 	}
