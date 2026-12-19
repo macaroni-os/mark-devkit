@@ -411,9 +411,25 @@ $> mark-devkit ego kit add-extra-kit foo-kit --community  # add a kit of a commu
 $> mark-devkit ego profile show                 # show the profiles and the enabled kit profiles
 $> mark-devkit ego profile flavor desktop
 $> mark-devkit ego profile mix-ins +gnome -kde  # add and remove mix-ins
-$> mark-devkit ego profile mix-ins -- -kde     # use "--" if the first mix-in starts with "-"
+$> mark-devkit ego profile mix-ins -kde        # the flags must be used before mix-ins
 $> mark-devkit ego profile python mark          # set the python profile
 ```
+
+### Use mark-devkit as ego
+
+`mark-devkit` could be executed through the links `ego` and `epro`, like the
+original tool, when the original tool is removed from the system:
+
+```
+$> ln -s mark-devkit /usr/bin/ego   # ego <args>  ->  mark-devkit ego <args>
+$> ln -s mark-devkit /usr/bin/epro  # epro <args> ->  mark-devkit ego profile <args>
+$> ego sync
+$> epro mix-ins -kde +gnome
+```
+
+The links conflict with the files of the original `ego` package, so they must be
+created only after its removal. The commands of the original tool not available
+(`ego boot`, `ego doc`, `ego query`, `ego config get/set`) exit with an error.
 
 ## Configuration
 
@@ -815,7 +831,11 @@ is dismissed:
   entry, so with another path the system would have two python profiles;
 * `python_kit_profile` of `/etc/ego.conf` must have the same python profile
   selected with `mark-devkit ego`, otherwise the original tool restores its value;
-* the extra kits are not synced and not added in `repos.conf` by the original tool.
+* the extra kits are not synced and not added in `repos.conf` by the original tool;
+* the links `ego` and `epro` to `mark-devkit` (see
+  [Use mark-devkit as ego](#use-mark-devkit-as-ego)) use the same paths of the
+  original tool (`/usr/bin/ego`, `/usr/bin/epro`): they are used only after the
+  removal of the original tool.
 
 # Autogen
 
