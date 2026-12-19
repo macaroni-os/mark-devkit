@@ -1,0 +1,72 @@
+# Example of /etc/mark-ego.yml used by `mark-devkit ego`.
+# When present, this file is used instead of /etc/ego.conf.
+
+# The release branch of the meta-repo.
+release: mark-unstable
+
+# The url of the meta-repo. It could be also a path of the
+# local filesystem (/path/to/meta-repo or file:///path/to/meta-repo)
+# that points to the meta-repo directory or directly to the
+# metadata directory with kit-info.json and kit-sha1.json files.
+meta_repo_url: https://github.com/macaroni-os/meta-repo
+
+# Optional options (with the default values):
+# meta_repo_path: /var/git/meta-repo
+# sync_base_url: https://github.com/macaroni-os/{repo}
+# kits_path: kits
+# extra_kits_path: /var/git/extra-kits
+# kits_depth: 2
+# repos_conf_path: /etc/portage/repos.conf
+# sync_user: portage
+#
+# The main repository: used as main-repo in repos.conf and as
+# the kit that provides the arch profiles.
+# main_repo: core-kit
+#
+# The kits where the profiles (flavors, mix-ins, etc.) are read, in
+# addition to the main repository that is always used.
+# profiles_repos:
+#   - foo-kit
+#
+# The default python profile used when it isn't defined in
+# /etc/portage/make.profile/parent (see `mark-devkit ego profile python`).
+# If not set, it's used the default_python_profile field of the meta-repo
+# kit-info.json file or as fallback the value mark.
+# python_profile: mark
+
+# Override the default branch of a kit.
+# kits_branches:
+#   core-kit: mark-unstable
+
+# Disable kits of the release.
+# disabled_kits:
+#   - games-kit
+
+# Enable kits available in the kit_extras of the meta-repo.
+# enabled_kits:
+#   - xlibre-kit
+
+# Enable the kit profiles defined in the kit_profiles of the meta-repo.
+# kit_profiles:
+#   - xlibre
+
+# Custom kits not available in the meta-repo.
+extra_kits:
+  - name: kit-extra1
+    priority: 10
+    url: https://myrepo.git
+    # branch: master
+    # commit_sha1: <sha1>
+    # The clone depth of the kit. Default is the kits_depth option.
+    # depth: 2
+
+# Repositories with the kits exposed by the communities (kits.json file).
+# The kits are added in extra_kits with:
+#   mark-devkit ego kit add-extra-kit <kit> --community
+# communities_kits:
+#   - name: foo
+#     url: https://github.com/foo/community-kits
+#     # branch: main
+#   # With file:// the kits.json file is read from the local directory.
+#   - name: local
+#     url: file:///srv/community-kits
