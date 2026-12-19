@@ -50,7 +50,7 @@ func RunReposcanGenerate(sourceDir, kitName, kitBranch, targetFile string,
 	}
 
 	if cmd.ProcessState.ExitCode() != 0 {
-		return fmt.Errorf("anise-portage-converter exiting with %s.",
+		return fmt.Errorf("anise-portage-converter exiting with %d.",
 			cmd.ProcessState.ExitCode())
 	}
 
