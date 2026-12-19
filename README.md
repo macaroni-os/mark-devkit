@@ -269,6 +269,86 @@ Global Flags:
   -d, --debug           Enable debug output.
 ```
 
+The kits of the release are defined in the specfile:
+
+```yaml
+release:
+  target:
+    name: meta-repo
+    url: https://github.com/macaroni-os/meta-repo
+    branch: mark-iii
+  main_kit: core-kit
+  sources:
+    - name: core-kit
+      url: https://github.com/macaroni-os/core-kit
+      branch: mark-iii
+  # Optional: kits available in the release but not synced by default.
+  extras:
+    - name: xlibre-kit
+      url: https://github.com/macaroni-os/xlibre-kit
+      branch: mark-iii
+  # Optional: kit profiles that could be enabled by the user.
+  kit_profiles:
+    xlibre:
+      conflicts: [ "xorg-kit" ]
+      depends: [ "core-kit" ]
+  # Optional: default python profile of the release.
+  default_python_profile: mark
+```
+
+The `extras` kits are written in the `kit_extras` field of `kit-info.json` and in
+`kit-sha1.json`, but not in `repos.conf/`, `kit_order`, `kit_settings` and
+`release_defs`: the original `ego` tool doesn't sync them. The fields `kit_profiles`
+and `default_python_profile` are copied as is in `kit-info.json`
+(see the `ego` command).
+
+The metadata files are regenerated at every bump: manual changes of these files
+in the `meta-repo` are lost.
+
+# Kit bump-community
+
+The command `kit bump-community` generates the `kits.json` file of a community
+repository, with the kits that the users can add with
+`mark-devkit ego kit add-extra-kit <kit> --community` (see [Communities](#communities)).
+It supports the same flags of the `kit bump-release` command.
+
+```yaml
+community:
+  description: "Kits of the Foo community"
+  target:
+    name: community-kits
+    url: https://github.com/foo/community-kits
+    branch: main
+  # The fields of every kit are the same of the extra_kits option.
+  kits:
+    - name: foo-kit
+      url: https://github.com/foo/foo-kit
+      branch: main
+    - name: bar-kit
+      url: https://github.com/foo/bar-kit
+      branch: mark-iii
+      priority: 10
+```
+
+```
+$> mark-devkit kit bump-community --specfile community.yml --push
+```
+
+The branches of the kits are checked before the bump. The `bump_date` field is
+updated, with a new commit, only when the list of the kits is changed:
+
+```json
+{
+  "version": 1,
+  "bump_date": "2026-12-17T21:30:00Z",
+  "description": "Kits of the Foo community",
+  "kits": [
+    { "name": "foo-kit", "url": "https://github.com/foo/foo-kit", "branch": "main" },
+    { "name": "bar-kit", "url": "https://github.com/foo/bar-kit", "branch": "mark-iii", "priority": 10 }
+  ]
+}
+```
+
 # Kit clone
 
 The command `kit clone` permits to clone a list of kits and optionally generate:
@@ -294,6 +374,7 @@ Flags:
   -h, --help                        help for clone
       --kit-cache-dir string        Directory where generate reposcan files. (default "kit-cache")
       --show-summary                Show YAML summary results
+  -q, --quiet                       Reduce the output: hide the git progress and the clone/pull messages.
       --single-branch               Pull only the used branch. (default true)
       --specfile string             The specfiles of the jobs.
       --to string                   Target dir where sync kits. (default "output")
@@ -304,6 +385,436 @@ Global Flags:
   -c, --config string   MARK Devkit configuration file
   -d, --debug           Enable debug output.
 ```
+
+# Ego
+
+The command `ego` is the replacement of the original Funtoo `ego` tool
+for the management of the meta-repo, kits and Portage profiles of the system.
+It uses the same logic of the `kit clone` command to sync the kits.
+
+The configuration is read from `/etc/mark-ego.yml` or from the legacy
+`/etc/ego.conf` file (see [Configuration](#configuration)). The differences
+with the original tool are described in
+[Differences from the original ego](#differences-from-the-original-ego).
+
+```
+$> mark-devkit ego sync                         # sync meta-repo, kits, repos.conf and profiles
+$> mark-devkit ego kit status -a                # show kits status (also the disabled kits)
+$> mark-devkit ego kit enable xlibre-kit        # enable an extra kit (kit_extras)
+$> mark-devkit ego kit disable games-kit        # disable a kit of the release
+$> mark-devkit ego kit enable --profile xlibre  # enable a kit profile (kit_profiles)
+$> mark-devkit ego kit add-extra-kit my-kit https://github.com/myorg/my-kit --priority 10  # add a custom kit (extra_kits)
+$> mark-devkit ego kit remove-extra-kit my-kit  # remove a custom kit (extra_kits)
+$> mark-devkit ego kit add-community-url https://github.com/foo/community-kits  # add a community (communities_kits)
+$> mark-devkit ego show-community --sync        # show the kits exposed by the communities
+$> mark-devkit ego kit add-extra-kit foo-kit --community  # add a kit of a community (extra_kits)
+$> mark-devkit ego profile show                 # show the profiles and the enabled kit profiles
+$> mark-devkit ego profile flavor desktop
+$> mark-devkit ego profile mix-ins +gnome -kde  # add and remove mix-ins
+$> mark-devkit ego profile mix-ins -- -kde     # use "--" if the first mix-in starts with "-"
+$> mark-devkit ego profile python mark          # set the python profile
+```
+
+## Configuration
+
+The configuration is read from `/etc/mark-ego.yml` if present, otherwise from the
+legacy `/etc/ego.conf` (INI format). If both files are missing, the default values
+are used. When `/etc/mark-ego.yml` is present, `/etc/ego.conf` is ignored.
+A complete commented example is available in `contrib/ego/mark-ego.yml`.
+
+### General options
+
+In `/etc/mark-ego.yml` these options are at the top level, in `/etc/ego.conf`
+they are in the `[global]` section.
+
+| `mark-ego.yml` | `ego.conf` `[global]` | Default | Description |
+|---|---|---|---|
+| `release` | `release` | `mark-iii` | The branch of the meta-repo to sync. |
+| `meta_repo_url` | `meta_repo_url` | `<sync_base_url>` with `meta-repo` | The URL of the meta-repo. It accepts also a local path (`/path` or `file:///path`): in this case the metadata are read from the filesystem and the meta-repo is not synced. |
+| `meta_repo_path` | `meta_repo_path` | `/var/git/meta-repo` | The directory where the meta-repo is cloned. |
+| `sync_base_url` | `sync_base_url` | `https://github.com/macaroni-os/{repo}` | The template of the kits URL; `{repo}` is replaced with the kit name. If not set and `meta_repo_url` is a remote URL, it's derived from it. |
+| `kits_path` | `kits_path` | `kits` | The directory of the kits: a relative path is under `meta_repo_path`, an absolute path is used as is. |
+| `extra_kits_path` | - | `/var/git/extra-kits` | The directory of the custom kits defined in `extra_kits`: a relative path is under `meta_repo_path`, an absolute path is used as is. Available only in `mark-ego.yml`. |
+| `kits_depth` | `kits_depth` | `2` | The number of commits to fetch for every kit. The value `0` means depth 1, like the original `ego` tool. |
+| `repos_conf_path` | `repos_conf_path` | `/etc/portage/repos.conf` | The directory where the `ego-<kit>` files are written. |
+| `main_repo` | - | `core-kit` | The main repository: `main-repo` of `repos.conf`, the kit with the arch profiles and the default repository of the profiles without a `repo:` prefix. Available only in `mark-ego.yml`. |
+| `profiles_repos` | - | - | The kits where the profiles (flavors, mix-ins, etc.) are read, in addition to `main_repo` that is always used (see [Profiles](#profiles)). Available only in `mark-ego.yml`. |
+| `python_profile` | `python_kit_profile` | `default_python_profile` of the meta-repo or `mark` | The python profile used when it isn't defined in `/etc/portage/make.profile/parent`. |
+| `sync_user` | `sync_user` | `portage` | The owner of the files after a sync executed as root, used only when the meta-repo doesn't exist yet. Otherwise, the owner of the meta-repo directory is preserved. |
+
+### Kits options
+
+| `mark-ego.yml` | `ego.conf` | Description |
+|---|---|---|
+| `kits_branches: {kit: branch}` | `[kits]` `kit = branch` | Use a branch different from the default branch of the kit. |
+| `disabled_kits: [kit, ...]` | `[kits]` `kit = skip` | Disable kits of the release. |
+| `enabled_kits: [kit, ...]` | - | Enable kits defined in `kit_extras`, that are disabled by default. |
+| `kit_profiles: [profile, ...]` | - | Enable kit profiles (`kit_profiles` of the meta-repo). |
+| `extra_kits: [...]` | - | Add custom kits not available in the meta-repo. |
+| `communities_kits: [...]` | - | The repositories with the kits exposed by the communities (see [Communities](#communities)). |
+
+Every element of `extra_kits` supports these fields:
+
+| Field | Mandatory | Default | Description |
+|---|---|---|---|
+| `name` | yes | - | The name of the kit and of its directory. |
+| `url` | yes | - | The URL of the git repository. |
+| `branch` | no | default branch of the remote | The branch to use. |
+| `commit_sha1` | no | - | Pin the kit to a specific commit. |
+| `priority` | no | `1` | The priority of the kit in `repos.conf`. |
+| `depth` | no | `kits_depth` | The number of commits to fetch for this kit. |
+
+```yaml
+release: mark-iii
+disabled_kits:
+  - games-kit
+extra_kits:
+  - name: my-kit
+    url: https://github.com/myorg/my-kit
+    branch: master
+    priority: 10
+```
+
+### Communities
+
+A community repository exposes a list of kits, in the `kits.json` file generated by
+the `kit bump-community` command, that the users can add in the `extra_kits` option.
+Every element of `communities_kits` supports these fields:
+
+| Field | Mandatory | Default | Description |
+|---|---|---|---|
+| `name` | yes | - | The name of the community. |
+| `url` | yes | - | The URL of the git repository. With the `file://` prefix the `kits.json` file is read directly from the local directory (under `ROOT`). |
+| `branch` | no | default branch of the remote | The branch to use. |
+
+The remote repositories are cloned under `/var/git/communities/<name>`. The
+`kits.json` file is synced automatically if it isn't available locally,
+otherwise only with the `--sync` flag of `ego show-community`. The command
+`ego sync` doesn't sync the communities.
+
+```
+$> mark-devkit ego kit add-community-url https://github.com/foo/community-kits
+$> mark-devkit ego kit add-community-url file:///srv/community-kits --name local
+$> mark-devkit ego show-community                  # show the kits of all communities
+$> mark-devkit ego show-community foo --sync       # update and show the kits of a community
+$> mark-devkit ego kit add-extra-kit foo-kit --community
+$> mark-devkit ego kit add-extra-kit foo-kit --community-name local --branch devel
+$> mark-devkit ego kit remove-community-url local
+```
+
+The kit added with `--community` is copied in `extra_kits` with its fields; the flags
+`--branch`, `--commit-sha1`, `--priority` and `--depth` override them. If the kit
+is available in multiple communities, the `--community-name` flag is needed.
+The changes of the community are not applied to the kits already added: remove
+the kit and add it again. The command `ego kit remove-community-url` doesn't remove
+the kits added from the community.
+
+```yaml
+communities_kits:
+  - name: foo
+    url: https://github.com/foo/community-kits
+    branch: main
+```
+
+### Environment variables and flags
+
+* `--ego-config <file>` or `EGO_CONFIG`: use a different configuration file. A file
+  with the `.yml` or `.yaml` extension is read as YAML, otherwise as INI.
+* `ROOT`: all paths are read and written under this directory.
+* `EGO_SYNC_BASE_URL`: override the `sync_base_url` option.
+
+### Notes
+
+* The commands `ego kit enable`, `ego kit disable`, `ego kit add-extra-kit`,
+  `ego kit remove-extra-kit`, `ego kit add-community-url` and
+  `ego kit remove-community-url` update only `/etc/mark-ego.yml`: with the legacy
+  `/etc/ego.conf` they return an error. To convert the legacy file use:
+
+```
+$> mark-devkit ego config migrate --dry-run   # print the converted YAML configuration
+$> mark-devkit ego config migrate             # write /etc/mark-ego.yml
+```
+
+  The `/etc/ego.conf` file is not modified (it's still used by the original `ego`
+  tool).
+* When the configuration file is written, only the options that have been set
+  are stored; the default values stay in the code.
+* The other options of the original `/etc/ego.conf` file are ignored without errors.
+
+The `kit-info.json` file of the meta-repo supports these additional fields:
+
+* `kit_extras`: the settings of the kits (like `kit_settings`) that are not synced
+  by default but only when enabled by the user or by a kit profile.
+
+* `kit_profiles`: the kit profiles that could be enabled by the user. A kit profile
+  enables the kits defined in the `kits` field (or the `<profile>-kit` kit if not
+  defined) and the kits in `depends` and disables the kits in `conflicts`:
+
+```json
+  "kit_profiles": {
+    "xlibre": {
+      "conflicts": [ "xorg-kit" ],
+      "depends": [ "core-kit", "core-gl-kit" ]
+    }
+  }
+```
+
+* `default_python_profile`: the python profile of the release, used when it isn't
+  defined in `/etc/portage/make.profile/parent` and in the configuration file
+  (see [Python profile](#python-profile)):
+
+```json
+  "default_python_profile": "mark"
+```
+
+## Profiles
+
+The directories of the Portage profiles of a kit are defined by the file
+`profiles/profiles.mark.yaml` of the kit. The paths are relative to the `profiles`
+directory of the kit and the directories could have any name:
+
+```yaml
+version: 1
+profiles:
+  arch: mark/arch
+  build: mark/build
+  flavor: mark/flavor
+  mix-ins: mark/mix-ins
+  python: funtoo/kits/python-kit
+```
+
+| Key | Description |
+|---|---|
+| `arch` | The arch profiles. The subarches are under `<arch>/<arch name>/subarch`. Only the main repository provides the arch profiles. |
+| `build` | The build profiles. |
+| `flavor` | The flavor profiles. |
+| `mix-ins` | The mix-ins. The mix-ins of an arch are under `<mix-ins>/<arch name>/mix-ins`. |
+| `python` | The python profiles (see [Python profile](#python-profile)). Only the value of the main repository is used, for all kits. |
+
+* The profiles are read only from the main repository (`main_repo`) and from the
+  kits of the `profiles_repos` option of `/etc/mark-ego.yml`. The main repository
+  is always used: the kits of `profiles_repos` are in addition to it, so without
+  the option only the profiles of the main repository are available. A kit of
+  `profiles_repos` could be a kit of the release, an extra kit or a kit of a
+  community; it's ignored with a warning if it isn't in `repos.conf` or if it
+  doesn't provide the `profiles.mark.yaml` file:
+
+```yaml
+# /etc/mark-ego.yml
+profiles_repos:
+  - foo-kit
+```
+
+* The profiles of a kit that is not the main repository are shown and set with
+  the `<kit>:` prefix, so the same name could be used by different kits:
+
+```
+$> mark-devkit ego profile list mix-ins
+    gnome, foo-kit:gnome, kde
+$> mark-devkit ego profile mix-ins +foo-kit:gnome -kde
+```
+
+* A mix-in could be always removed, also if its kit is no longer in
+  `profiles_repos` or if it's no longer available. Only the new mix-ins must be
+  available.
+* The `profiles_repos` option doesn't change the python profiles: the entries are
+  added for every enabled kit that provides the selected python profile (see
+  [Python profile](#python-profile)).
+* The same directory can't be used by two keys and only the keys above are
+  supported. If the file of the main repository is not valid, the `ego profile`
+  commands return an error; the invalid file of another kit is ignored with a
+  warning.
+* If the main repository doesn't provide the file, no profiles are available.
+  The sync of the kits and `repos.conf` work anyway.
+* The type of an entry of `/etc/portage/make.profile/parent` is resolved from the
+  directories of the file of its kit, also if the kit is not in `profiles_repos`
+  (in this case the file is used only for this purpose). The entries that are not under these
+  directories (for example the entries written by the original `ego` tool, like
+  `core-kit:funtoo/1.0/linux-gnu/flavor/core`) are resolved from the name of the
+  parent directory, as the original tool does, and they are replaced on the
+  first change of the same profile type.
+
+## Python profile
+
+Differently from the original `ego` tool, the python profile is no longer bound
+to the branch of the `python-kit`: it's a profile entry that defines the python
+version (or set of python targets) used by the system and it's managed with:
+
+```
+$> mark-devkit ego profile list python       # show the available python profiles
+$> mark-devkit ego profile python mark       # set the python profile
+$> mark-devkit ego profile get python        # print the current python profile
+```
+
+The python profile is resolved in this way:
+
+* the available values are the directories under the path defined by the `python`
+  key of the `profiles.mark.yaml` file of the main repository, in the `profiles`
+  directory of the enabled kits. If the key is not defined, no python profiles
+  are available and the current python entries are kept.
+
+* the current value is read from the python entries of the
+  `/etc/portage/make.profile/parent` file. If not present, it's used (in order):
+  1. the option `python_profile` of `/etc/mark-ego.yml` (or `python_kit_profile`
+     of the legacy `/etc/ego.conf`);
+  2. the field `default_python_profile` of the `kit-info.json` file of the meta-repo;
+  3. the default value `mark`.
+
+  The option `python_profile` is used only when the `parent` file doesn't contain
+  a python entry: to change the python profile of a system use
+  `mark-devkit ego profile python <value>`.
+
+* on `mark-devkit ego sync` and on every profile change, the
+  `/etc/portage/make.profile/parent` file is updated with an entry for every
+  enabled kit that provides the selected python profile, after the other profiles.
+  For example, with `python: funtoo/kits/python-kit` and the profile `mark`:
+
+```
+core-kit:mark/arch/x86-64bit
+core-kit:mark/arch/x86-64bit/subarch/generic_64
+core-kit:mark/build/mark
+core-kit:mark/flavor/core
+core-kit:funtoo/kits/python-kit/mark
+```
+
+  If other enabled kits provide the same profile (for example
+  `dev-kit/profiles/funtoo/kits/python-kit/mark`), an entry like
+  `dev-kit:funtoo/kits/python-kit/mark` is added too. The python entries with a
+  different path (for example after a change of the `python` key) are replaced
+  with the entries of the new path.
+
+* if no enabled kit provides the selected python profile, the current python
+  entries are kept and a warning is printed.
+
+To support multiple python releases, every python profile is a directory with a
+complete Portage profile for a python version. A profile like `mark` could be an
+alias of the default version, so the default version can be changed for all the
+systems that use it without changing their `parent` file. The common settings
+are defined outside the python directory, otherwise they are shown as python
+profiles:
+
+```
+profiles/
+├── funtoo/kits/python-kit/      # python key of profiles.mark.yaml
+│   ├── mark/
+│   │   └── parent               # ../python3.9: the default version
+│   ├── python3.9/
+│   │   ├── parent               # ../../python-common
+│   │   ├── make.defaults        # PYTHON_TARGETS="python3_9" PYTHON_SINGLE_TARGET="python3_9"
+│   │   └── package.mask/python  # >=dev-lang/python-3.10
+│   └── python3.11/
+│       ├── parent               # ../../python-common
+│       ├── make.defaults        # PYTHON_TARGETS="python3_11" PYTHON_SINGLE_TARGET="python3_11"
+│       └── package.mask/python  # >=dev-lang/python-3.12
+└── funtoo/kits/python-common/   # the common settings
+```
+
+```
+$> mark-devkit ego profile python python3.11  # use python 3.11 on this system
+$> mark-devkit ego profile python mark        # follow the default version
+```
+
+The main repository (`main-repo` of Portage, the kit that provides the arch
+profiles and the default repository of the profiles without a `repo:` prefix)
+is defined by the option `main_repo` of `/etc/mark-ego.yml` (default `core-kit`)
+and it is shown by `mark-devkit ego profile`.
+
+## Differences from the original ego
+
+`mark-devkit ego` keeps the same commands and files of the original Funtoo `ego`
+tool where possible, so the two tools could be used on the same system during
+the transition. These are the differences.
+
+### Commands
+
+| Original `ego` | `mark-devkit ego` | Notes |
+|---|---|---|
+| `ego sync [--kits\|--no-kits] [--meta\|--no-meta] [--config\|--no-config] [--dest]` | `ego sync` | Same flags. New flags: `--deep`, `--quiet`, `--verbose`, `--show-summary`, `--write-summary-file`. |
+| `ego sync --in-place` | `ego sync --no-meta --no-kits` | See below. |
+| `ego kit status`, `ego kit show`, `ego kit list` | `ego kit status` (alias `show`), `ego kit list` | New subcommands: `enable`, `disable`, `profiles`, `add-extra-kit`, `remove-extra-kit`, `add-community-url`, `remove-community-url`. |
+| - | `ego show-community` | The kits exposed by the communities. |
+| `ego profile show`, `show-json`, `get`, `list`, `update`, `arch`, `build`, `subarch`, `flavor`, `mix-ins` | `ego profile ...` | Same subcommands. New profile type `python`. `ego profile show` shows also the enabled kit profiles. |
+| `ego config get`, `ego config set` | - | The YAML configuration is edited manually or with the `ego kit` commands. `ego config migrate` converts `/etc/ego.conf` to `/etc/mark-ego.yml`. |
+| `ego boot`, `ego doc`, `ego query` | - | Not available. |
+
+The option `--in-place` of the original `ego sync` doesn't download anything: it
+moves the meta-repo and the kits on the configured branches with `git checkout`,
+`git reset --hard` and `git clean -fd`, then it updates `repos.conf` and the
+profiles. In `mark-devkit ego` the same update is done by
+`ego sync --no-meta --no-kits`, that updates `repos.conf` and the profiles without
+touching the repositories; `ego profile update` updates only the profiles. The
+reset of the repositories is not needed because a kit is cloned again when its
+branch changes.
+
+### Configuration
+
+* The configuration is `/etc/mark-ego.yml` (YAML). `/etc/ego.conf` is read only if
+  `/etc/mark-ego.yml` doesn't exist and the commands that change the configuration
+  work only with the YAML file (see `ego config migrate`).
+* The `[kits]` section with `kit = skip` becomes `disabled_kits` and `kit = branch`
+  becomes `kits_branches`.
+* New options: `main_repo`, `extra_kits_path`, `enabled_kits`, `kit_profiles`,
+  `extra_kits`, `communities_kits`. `python_kit_profile` becomes `python_profile`.
+* The main repository is not fixed to `core-kit`: it's the `main_repo` option.
+  The priority of a kit in `repos.conf` is `1` (`-500` for `nokit`) like the
+  original tool, but it could be changed for the extra kits and in the meta-repo.
+
+### Meta-repo metadata
+
+* `kit-info.json` supports the fields `kit_extras`, `kit_profiles` and
+  `default_python_profile`, ignored by the original tool.
+* Every kit of the meta-repo (`kit_order` and `kit_extras`) is moved to the
+  commit of `kit-sha1.json`: a branch without sha1 is not part of the release and
+  it's an error. Only the kits of the user (`extra_kits`) could use the HEAD of
+  their branch, when `commit_sha1` is not defined.
+* The kit type `indy` (a kit synced to the HEAD of its branch) is not supported
+  and the fields `type` and `stability` of `kit_settings` are ignored: Mark
+  manages the stability with the branches. So there is no stability column in
+  `ego kit status` and `ego kit list`, and no warning for deprecated or non-prime
+  branches. `kit bump-release` still writes `"type": "auto"` and
+  `"stability": {"<branch>": "prime"}` because the original tool needs them (for
+  it a branch not in `stability` is missing).
+* The field `default` of `kit_settings` is not supported: the default branch of a
+  kit is the first branch of `release_defs`, otherwise the only branch of
+  `kit-sha1.json`.
+
+### Kits
+
+* The kits of `kit_extras` are synced only if enabled by the user or by a kit
+  profile. The original tool doesn't know them, so it doesn't sync them.
+* `extra_kits` adds custom kits not available in the meta-repo, also from the
+  lists of the communities (`communities_kits`).
+* The repositories are synced with the same code of `kit clone` (go-git) and the
+  owner of the files is restored after a sync executed as root, while the original
+  tool runs `git` as the sync user.
+
+### Profiles
+
+* The original tool reads the profiles from every kit of `repos.conf` with the
+  `profiles.ego.desc` file. `mark-devkit ego` reads them only from the main
+  repository and from the kits of the `profiles_repos` option.
+* The directories of the profiles are read from `profiles.mark.yaml` instead of
+  `profiles.ego.desc`, with free paths (see [Profiles](#profiles)).
+* The type of the entries written by the original tool is resolved from the name
+  of the parent directory, so these entries are recognized and replaced.
+* The python profile is a profile type managed by `ego profile python`, not bound
+  to the branch of `python-kit` (see [Python profile](#python-profile)).
+
+### Using both tools on the same system
+
+The two tools write the same files: `/etc/portage/repos.conf/ego-*` and
+`/etc/portage/make.profile/parent`. To avoid conflicts until the original tool
+is dismissed:
+
+* the directories of `profiles.mark.yaml` must have the same name of their key
+  (`mark/arch`, `mark/build`, `mark/flavor`, `mark/mix-ins`): the original tool
+  resolves the type of the entries of `parent` from the name of the directory;
+* the `python` key must be `funtoo/kits/python-kit`: on every update of `parent`
+  the original tool removes only the entries under this path and adds its own
+  entry, so with another path the system would have two python profiles;
+* `python_kit_profile` of `/etc/ego.conf` must have the same python profile
+  selected with `mark-devkit ego`, otherwise the original tool restores its value;
+* the extra kits are not synced and not added in `repos.conf` by the original tool.
 
 # Autogen
 
