@@ -72,6 +72,7 @@ func KitCloneCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 			specfile, _ := cmd.Flags().GetString("specfile")
 			to, _ := cmd.Flags().GetString("to")
 			verbose, _ := cmd.Flags().GetBool("verbose")
+			quiet, _ := cmd.Flags().GetBool("quiet")
 			singleBranch, _ := cmd.Flags().GetBool("single-branch")
 			deep, _ := cmd.Flags().GetInt("deep")
 			concurrency, _ := cmd.Flags().GetInt("concurrency")
@@ -112,10 +113,11 @@ func KitCloneCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 				},
 				Verbose: verbose,
 				Summary: showSummary || writeSummaryFile != "",
+				Quiet:   quiet,
 				Results: []*specs.ReposcanKit{},
 			}
 
-			if !showSummary {
+			if !showSummary && !quiet {
 				opts.GitCloneOptions.Progress = os.Stdout
 			}
 
@@ -159,6 +161,8 @@ func KitCloneCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 	flags.String("specfile", "", "The specfiles of the jobs.")
 	flags.String("to", "output", "Target dir where sync kits.")
 	flags.Bool("verbose", false, "Show additional informations.")
+	flags.BoolP("quiet", "q", false,
+		"Reduce the output: hide the git progress and the clone/pull messages.")
 	flags.Bool("single-branch", true, "Pull only the used branch.")
 	flags.Int("concurrency", 3, "Define the elaboration concurrency.")
 	flags.Bool("show-summary", false, "Show YAML summary results")
@@ -167,6 +171,7 @@ func KitCloneCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 	flags.Int("deep", 5, "Define the limit of commits to fetch.")
 	flags.String("write-summary-file", "",
 		"Write the sync summary to the specified file in YAML format.")
+	cmd.MarkFlagsMutuallyExclusive("verbose", "quiet")
 
 	return cmd
 }

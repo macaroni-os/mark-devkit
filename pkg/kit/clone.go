@@ -27,7 +27,9 @@ type CloneOptions struct {
 	GitCloneOptions *git.CloneOptions
 	Verbose         bool
 	Summary         bool
-	Results         []*specs.ReposcanKit
+	// Quiet disables the info messages of the clone/pull.
+	Quiet   bool
+	Results []*specs.ReposcanKit
 
 	Submodules git.Submodules
 
@@ -96,6 +98,7 @@ func CloneKits(k *specs.ReposcanAnalysis, targetdir string, o *CloneOptions) err
 func Clone(k *specs.ReposcanKit, targetdir string, o *CloneOptions) error {
 	var r *git.Repository
 	var err error
+	var msg string
 	log := logger.GetDefaultLogger()
 
 	opts := *o.GitCloneOptions
@@ -140,8 +143,12 @@ func Clone(k *specs.ReposcanKit, targetdir string, o *CloneOptions) error {
 
 		err = w.Pull(pOpts)
 		if err == git.NoErrAlreadyUpToDate {
-			log.Info(fmt.Sprintf(":check_mark_button:[%s] already up to date.",
-				k.Name))
+			msg = fmt.Sprintf(":check_mark_button:[%s] already up to date.", k.Name)
+			if o.Quiet {
+				log.Debug(msg)
+			} else {
+				log.Info(msg)
+			}
 		} else if err != nil {
 			return fmt.Errorf("error on pull repo %s for branch %s: %s",
 				k.Name, k.Branch, err.Error())
@@ -189,8 +196,12 @@ func Clone(k *specs.ReposcanKit, targetdir string, o *CloneOptions) error {
 	if err != nil {
 		return err
 	}
-	log.Info(fmt.Sprintf(":right_arrow: [%s] @ %s",
-		k.Name, ref.Hash()))
+	msg = fmt.Sprintf(":right_arrow: [%s] @ %s", k.Name, ref.Hash())
+	if o.Quiet {
+		log.Debug(msg)
+	} else {
+		log.Info(msg)
+	}
 	if o.Verbose {
 		commit, err := r.CommitObject(ref.Hash())
 		if err != nil {
