@@ -449,7 +449,7 @@ func (f *FetcherCommon) getMirrorLayout(mirrorUri string) (*specs.MirrorLayout, 
 	for idx, line := range lines {
 		if idx == 0 {
 			if line != "[structure]" {
-				return nil, fmt.Errorf("%s - Invalid content")
+				return nil, fmt.Errorf("%s - Invalid content", layoutUrl)
 			}
 		} else {
 			words := strings.Split(line, " ")
