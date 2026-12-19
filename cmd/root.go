@@ -80,10 +80,11 @@ func Execute() {
 	initConfig(config)
 
 	var rootCmd = &cobra.Command{
-		Short:        cliName,
-		Version:      fmt.Sprintf("%s-g%s %s", specs.MARKDEVKIT_VERSION, BuildCommit, BuildTime),
-		Args:         cobra.OnlyValidArgs,
-		SilenceUsage: true,
+		Short:         cliName,
+		Version:       fmt.Sprintf("%s-g%s %s", specs.MARKDEVKIT_VERSION, BuildCommit, BuildTime),
+		Args:          cobra.OnlyValidArgs,
+		SilenceUsage:  true,
+		SilenceErrors: true,
 		PreRun: func(cmd *cobra.Command, args []string) {
 			if len(args) == 0 {
 				cmd.Help()
@@ -94,10 +95,13 @@ func Execute() {
 			var err error
 			var v *viper.Viper = config.Viper
 
-			v.SetConfigType("yml")
 			if v.Get("config") == "" {
+				// NOTE: The config type is not set here, otherwise viper
+				// tries to parse also the file without extension
+				// (for example the mark-devkit binary in the current directory).
 				config.Viper.AddConfigPath(".")
 			} else {
+				v.SetConfigType("yml")
 				v.SetConfigFile(v.Get("config").(string))
 			}
 
@@ -122,7 +126,7 @@ func Execute() {
 
 	// Start command execution
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(os.Stderr, "Error:", err)
 		os.Exit(1)
 	}
 
