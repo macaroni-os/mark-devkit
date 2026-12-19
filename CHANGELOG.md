@@ -1,3 +1,11 @@
+# Release 0.39.0 - Dec 19, 2026
+
+* add `ego` commands as replacer of Funtoo `ego` tool.
+
+* review logic on parse config to avoid issues when
+  the --config flag is not set.
+
+* kit clone: add `--quiet` flag support
 
 # Release 0.38.0 - Oct 8, 2026
 
