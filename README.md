@@ -735,7 +735,8 @@ the transition. These are the differences.
 | - | `ego show-community` | The kits exposed by the communities. |
 | `ego profile show`, `show-json`, `get`, `list`, `update`, `arch`, `build`, `subarch`, `flavor`, `mix-ins` | `ego profile ...` | Same subcommands. New profile type `python`. `ego profile show` shows also the enabled kit profiles. |
 | `ego config get`, `ego config set` | - | The YAML configuration is edited manually or with the `ego kit` commands. `ego config migrate` converts `/etc/ego.conf` to `/etc/mark-ego.yml`. |
-| `ego boot`, `ego doc`, `ego query` | - | Not available. |
+| `ego doc`, `ego query` | - | Not available. |
+| `ego boot` | - | Implemented in `macaronictl` |
 
 The option `--in-place` of the original `ego sync` doesn't download anything: it
 moves the meta-repo and the kits on the configured branches with `git checkout`,
