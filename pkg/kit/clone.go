@@ -15,6 +15,7 @@ import (
 	"github.com/macaroni-os/mark-devkit/pkg/specs"
 
 	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/storer"
@@ -136,22 +137,41 @@ func Clone(k *specs.ReposcanKit, targetdir string, o *CloneOptions) error {
 			return err
 		}
 
-		w, err := r.Worktree()
-		if err != nil {
-			return err
+		// go-git fails the pull of a shallow repository when the remote
+		// has more new commits than the depth (object not found): the
+		// fast-forward check needs the missing commits. A shallow
+		// repository is aligned to the remote branch with fetch and reset.
+		shallows, _ := r.Storer.Shallow()
+
+		upToDate := false
+		if len(shallows) > 0 {
+			upToDate, err = updateShallowRepo(r, k, &opts)
+			if err != nil {
+				return fmt.Errorf("error on update repo %s for branch %s: %s",
+					k.Name, k.Branch, err.Error())
+			}
+		} else {
+			w, err := r.Worktree()
+			if err != nil {
+				return err
+			}
+
+			err = w.Pull(pOpts)
+			if err == git.NoErrAlreadyUpToDate {
+				upToDate = true
+			} else if err != nil {
+				return fmt.Errorf("error on pull repo %s for branch %s: %s",
+					k.Name, k.Branch, err.Error())
+			}
 		}
 
-		err = w.Pull(pOpts)
-		if err == git.NoErrAlreadyUpToDate {
+		if upToDate {
 			msg = fmt.Sprintf(":check_mark_button:[%s] already up to date.", k.Name)
 			if o.Quiet {
 				log.Debug(msg)
 			} else {
 				log.Info(msg)
 			}
-		} else if err != nil {
-			return fmt.Errorf("error on pull repo %s for branch %s: %s",
-				k.Name, k.Branch, err.Error())
 		}
 	} else {
 
@@ -245,6 +265,79 @@ func Clone(k *specs.ReposcanKit, targetdir string, o *CloneOptions) error {
 	}
 
 	return nil
+}
+
+// updateShallowRepo fetches the branch of a shallow repository and
+// moves the local branch and the worktree to the fetched commit.
+// It returns true if the repository was already up to date.
+func updateShallowRepo(r *git.Repository, k *specs.ReposcanKit, opts *git.CloneOptions) (bool, error) {
+	remoteName := opts.RemoteName
+	if remoteName == "" {
+		remoteName = git.DefaultRemoteName
+	}
+
+	branch := k.Branch
+	if branch == "" {
+		// Without branch it's used the branch of the clone.
+		head, err := r.Storer.Reference(plumbing.HEAD)
+		if err != nil {
+			return false, err
+		}
+		if head.Type() != plumbing.SymbolicReference || !head.Target().IsBranch() {
+			return false, fmt.Errorf("branch not defined and HEAD not on a branch")
+		}
+		branch = head.Target().Short()
+	}
+
+	branchRef := plumbing.NewBranchReferenceName(branch)
+	remoteRef := plumbing.NewRemoteReferenceName(remoteName, branch)
+
+	err := r.Fetch(&git.FetchOptions{
+		RemoteName: remoteName,
+		RefSpecs: []config.RefSpec{
+			config.RefSpec(fmt.Sprintf("+%s:%s", branchRef, remoteRef)),
+		},
+		Depth:    opts.Depth,
+		Progress: opts.Progress,
+		Force:    true,
+	})
+	fetched := err != git.NoErrAlreadyUpToDate
+	if err != nil && fetched {
+		return false, err
+	}
+
+	ref, err := r.Reference(remoteRef, true)
+	if err != nil {
+		return false, err
+	}
+
+	if k.CommitSha1 != "" {
+		// The worktree is moved to the commit by the caller: only
+		// the local branch is updated.
+		err = r.Storer.SetReference(plumbing.NewHashReference(branchRef, ref.Hash()))
+		return !fetched, err
+	}
+
+	head, err := r.Head()
+	if err == nil && head.Name() == branchRef && head.Hash() == ref.Hash() {
+		return true, nil
+	}
+
+	// The HEAD could be detached by the checkout of a commit.
+	err = r.Storer.SetReference(plumbing.NewSymbolicReference(plumbing.HEAD, branchRef))
+	if err != nil {
+		return false, err
+	}
+
+	w, err := r.Worktree()
+	if err != nil {
+		return false, err
+	}
+
+	return false, w.Reset(&git.ResetOptions{
+		Mode:   git.HardReset,
+		Commit: ref.Hash(),
+	})
 }
 
 func BranchExists(remoteUrl, branchName string) (bool, error) {
