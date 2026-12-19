@@ -125,6 +125,9 @@ func Execute() {
 
 	initCommand(rootCmd, config)
 
+	// Support the execution through the ego and epro links.
+	rootCmd.SetArgs(ResolveArgs(os.Args[0], os.Args[1:]))
+
 	// Start command execution
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)

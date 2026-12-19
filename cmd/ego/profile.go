@@ -153,12 +153,12 @@ func egoProfileMixInsCommand() *cobra.Command {
 		Long: `Add or remove mix-ins.
 
 The mix-ins of a kit different from the main repository have
-the prefix <kit>: (for example foo-kit:gnome). If the first
-mix-in starts with "-" use "--" before the mix-ins.
+the prefix <kit>: (for example foo-kit:gnome). The flags must be
+used before the mix-ins command.
 
 $> mark-devkit ego profile mix-ins +gnome -kde
 
-$> mark-devkit ego profile mix-ins -- -kde +foo-kit:gnome
+$> mark-devkit ego profile mix-ins -kde +foo-kit:gnome
 `,
 		Run: func(cmd *cobra.Command, args []string) {
 			pm := loadProfileManager(cmd)
@@ -169,9 +169,8 @@ $> mark-devkit ego profile mix-ins -- -kde +foo-kit:gnome
 		},
 	}
 
-	// The arguments after the first mix-in are not parsed as flags,
-	// so the mix-ins to remove (-<mix-in>) are accepted.
-	cmd.Flags().SetInterspersed(false)
+	// NOTE: the "--" separator is added by ResolveArgs, so the
+	// mix-ins to remove (-<mix-in>) are not parsed as flags.
 
 	return cmd
 }

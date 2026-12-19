@@ -21,6 +21,12 @@ func egoCmdCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 
 The configuration is read from the file /etc/mark-ego.yml if available
 or from the legacy file /etc/ego.conf.`,
+		// An unknown command (for example a command of the original
+		// ego tool not available) must be an error.
+		Args: cobra.NoArgs,
+		Run: func(cmd *cobra.Command, args []string) {
+			cmd.Help()
+		},
 	}
 
 	pflags := cmd.PersistentFlags()
