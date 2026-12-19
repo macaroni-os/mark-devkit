@@ -70,6 +70,7 @@ func initCommand(rootCmd *cobra.Command, config *specs.MarkDevkitConfig) {
 		metroCmdCommand(config),
 		diagnoseCmdCommand(config),
 		kitCmdCommand(config),
+		egoCmdCommand(config),
 	)
 }
 

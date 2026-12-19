@@ -25,6 +25,7 @@ func kitCmdCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 		cmdkit.KitCleanCommand(config),
 		cmdkit.KitMergeCommand(config),
 		cmdkit.KitBumpReleaseCommand(config),
+		cmdkit.KitBumpCommunityCommand(config),
 		cmdkit.KitDistfilesSyncCommand(config),
 	)
 

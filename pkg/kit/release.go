@@ -97,6 +97,11 @@ func (r *ReleaseBot) Run(specfile string, opts *ReleaseOpts) error {
 		return err
 	}
 
+	err = release.Release.Validate()
+	if err != nil {
+		return fmt.Errorf("invalid specfile %s: %s", specfile, err.Error())
+	}
+
 	// Clone source kits
 	err = r.cloneSourcesKit(release, opts)
 	if err != nil {
@@ -104,7 +109,7 @@ func (r *ReleaseBot) Run(specfile string, opts *ReleaseOpts) error {
 	}
 
 	// Clone target kit
-	err = r.cloneTargetKit(release, opts)
+	err = r.cloneTargetKit(&release.Release.Target, opts)
 	if err != nil {
 		return err
 	}
@@ -123,7 +128,7 @@ func (r *ReleaseBot) Run(specfile string, opts *ReleaseOpts) error {
 
 	if len(r.files2Add) > 0 || len(r.files2Del) > 0 {
 		// Run commit
-		err = r.bumpRelease(release, opts)
+		err = r.bumpRelease(&release.Release.Target, "Bump kits updates", opts)
 		if err != nil {
 			return err
 		}
@@ -143,10 +148,9 @@ func (r *ReleaseBot) Run(specfile string, opts *ReleaseOpts) error {
 	return nil
 }
 
-func (r *ReleaseBot) bumpRelease(release *specs.KitReleaseSpec,
-	opts *ReleaseOpts) error {
+func (r *ReleaseBot) bumpRelease(kit *specs.KitReleaseTarget,
+	cMsg string, opts *ReleaseOpts) error {
 
-	kit := &release.Release.Target
 	repoDir := filepath.Join(r.GetTargetDir(), kit.Name)
 
 	// Open the repository
@@ -163,7 +167,6 @@ func (r *ReleaseBot) bumpRelease(release *specs.KitReleaseSpec,
 
 	files := append(r.files2Add, r.files2Del...)
 
-	cMsg := "Bump kits updates"
 	if r.IsANewBranch {
 		cMsg = "Bump first release :champagne:!"
 	}
@@ -362,11 +365,16 @@ func (r *ReleaseBot) prepareMetadataDir(release *specs.KitReleaseSpec,
 		ReleaseInfo: version,
 		KitSettings: make(map[string]specs.MetaKitSetting, 0),
 		ReleaseDefs: make(map[string][]string, 0),
+
+		KitProfiles:          release.Release.KitProfiles,
+		DefaultPythonProfile: release.Release.DefaultPythonProfile,
 	}
 
 	// Iterate for every kit
 	for _, skit := range release.Release.Sources {
 		info.KitOrder = append(info.KitOrder, skit.Name)
+		// Stability and Type are ignored by mark-devkit ego but
+		// they are needed by the original ego tool.
 		kitSetting := specs.MetaKitSetting{
 			Stability: map[string]string{
 				skit.Branch: "prime",
@@ -376,6 +384,21 @@ func (r *ReleaseBot) prepareMetadataDir(release *specs.KitReleaseSpec,
 
 		info.KitSettings[skit.Name] = kitSetting
 		info.ReleaseDefs[skit.Name] = []string{skit.Branch}
+	}
+
+	// The extra kits are only in kit_extras: the original ego
+	// tool ignores this field and doesn't sync them.
+	if len(release.Release.Extras) > 0 {
+		info.KitExtras = make(map[string]specs.MetaKitSetting, 0)
+	}
+	for _, ekit := range release.Release.Extras {
+		info.KitExtras[ekit.Name] = specs.MetaKitSetting{
+			Stability: map[string]string{
+				ekit.Branch: "prime",
+			},
+			Type:     "auto",
+			Priority: ekit.Priority,
+		}
 	}
 
 	infoData, err := info.Json()
@@ -407,7 +430,7 @@ func (r *ReleaseBot) prepareMetadataDir(release *specs.KitReleaseSpec,
 	}
 
 	// Iterate for every kit
-	for _, skit := range release.Release.Sources {
+	for _, skit := range release.Release.GetAllKits() {
 		if skit.Depth != nil {
 			kitSha1.Kits[skit.Name] = map[string]interface{}{
 				skit.Branch: &specs.MetaKitShaValue{
@@ -458,11 +481,12 @@ func (r *ReleaseBot) cloneSourcesKit(release *specs.KitReleaseSpec,
 		Results: []*specs.ReposcanKit{},
 	}
 
+	kits := release.Release.GetAllKits()
 	analysis := &specs.ReposcanAnalysis{
-		Kits: release.Release.Sources,
+		Kits: kits,
 	}
 
-	// Clone sources kit
+	// Clone sources and extra kits
 	err := CloneKits(analysis, r.GetSourcesDir(), gitOpts)
 	if err != nil {
 		return err
@@ -474,16 +498,15 @@ func (r *ReleaseBot) cloneSourcesKit(release *specs.KitReleaseSpec,
 		mRes[kit.Name] = kit
 	}
 
-	for idx := range release.Release.Sources {
-		kitName := release.Release.Sources[idx].Name
-		release.Release.Sources[idx].CommitSha1 = mRes[kitName].CommitSha1
+	for _, kit := range kits {
+		kit.CommitSha1 = mRes[kit.Name].CommitSha1
 	}
 
 	return nil
 }
 
-func (r *ReleaseBot) cloneTargetKit(release *specs.KitReleaseSpec, opts *ReleaseOpts) error {
-	kit, err := release.Release.GetTargetKit()
+func (r *ReleaseBot) cloneTargetKit(target *specs.KitReleaseTarget, opts *ReleaseOpts) error {
+	kit, err := target.GetTargetKit()
 	if err != nil {
 		return err
 	}

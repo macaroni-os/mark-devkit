@@ -50,14 +50,47 @@ func (r *KitReleaseSpec) GetSourceKit(name string) *ReposcanKit {
 	return nil
 }
 
-func (r *KitRelease) GetTargetKit() (*ReposcanKit, error) {
-	ans := &ReposcanKit{
-		Name:   r.Target.Name,
-		Url:    r.Target.Url,
-		Branch: r.Target.Branch,
+// GetAllKits returns the sources and the extra kits of the release.
+func (r *KitRelease) GetAllKits() []*ReposcanKit {
+	ans := make([]*ReposcanKit, 0, len(r.Sources)+len(r.Extras))
+	ans = append(ans, r.Sources...)
+	return append(ans, r.Extras...)
+}
+
+// Validate checks the extra kits of the release.
+func (r *KitRelease) Validate() error {
+	names := make(map[string]bool, 0)
+	for _, kit := range r.Sources {
+		names[kit.Name] = true
 	}
 
-	if r.Target.Url == "" {
+	for _, kit := range r.Extras {
+		if kit.Name == "" {
+			return fmt.Errorf("extra kit without name")
+		}
+		if kit.Url == "" {
+			return fmt.Errorf("extra kit %s without url", kit.Name)
+		}
+		if kit.Branch == "" {
+			return fmt.Errorf("extra kit %s without branch", kit.Name)
+		}
+		if names[kit.Name] {
+			return fmt.Errorf("extra kit %s already defined in the release", kit.Name)
+		}
+		names[kit.Name] = true
+	}
+
+	return nil
+}
+
+func (t *KitReleaseTarget) GetTargetKit() (*ReposcanKit, error) {
+	ans := &ReposcanKit{
+		Name:   t.Name,
+		Url:    t.Url,
+		Branch: t.Branch,
+	}
+
+	if t.Url == "" {
 		return nil, fmt.Errorf("Target repo url not present!")
 	}
 
