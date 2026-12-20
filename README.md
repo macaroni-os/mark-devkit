@@ -399,6 +399,7 @@ with the original tool are described in
 
 ```
 $> mark-devkit ego sync                         # sync meta-repo, kits, repos.conf and profiles
+$> mark-devkit ego sync -j 4                    # sync 4 kits in parallel
 $> mark-devkit ego kit status -a                # show kits status (also the disabled kits)
 $> mark-devkit ego kit enable xlibre-kit        # enable an extra kit (kit_extras)
 $> mark-devkit ego kit disable games-kit        # disable a kit of the release
@@ -414,6 +415,36 @@ $> mark-devkit ego profile mix-ins +gnome -kde  # add and remove mix-ins
 $> mark-devkit ego profile mix-ins -kde        # the flags must be used before mix-ins
 $> mark-devkit ego profile python mark          # set the python profile
 ```
+
+### Parallel sync
+
+With `sync_jobs` (or `ego sync --jobs N`) greater than 1 the kits are synced in
+parallel; the meta-repo is always synced before the kits, with the same output
+of the kits. The summary and the
+errors follow the order of the kits, and an error on a kit doesn't stop the sync
+of the others.
+
+On a terminal every kit in progress has a progress bar, replaced at the end by a
+line with the result:
+
+```
+✔ core-kit                  mark-iii             @ 41c0f8d6cff6
+✔ games-kit                 mark-iii             @ db21a71f6e31 (already up to date)
+dev-kit               mark-iii         [======>-----------]  40 % receiving 48.2 MiB (3.1 MiB/s)
+net-kit               mark-iii         [====>-------------]  28 % Compressing objects:  44% (678/1540)
+```
+
+The percentage is an estimate: go-git reports the progress only for the phases
+executed by the server (`Enumerating`, `Counting` and `Compressing objects`, until
+40%). During the download the bar stays at 40% and the text shows the received
+bytes and the speed; the indexing of the received objects goes from 90% to 100%.
+
+Without a terminal (for example in a cron job), with `--quiet`, `--verbose` or
+`--show-summary`, the bars are not used and every kit prints a line when it
+starts and when it ends. The objects received are written on disk, but go-git
+uses memory to index them: the peak depends mainly on the biggest kit and every
+kit synced at the same time adds its own usage. A high number of jobs requires
+more RAM; 4 is a good value for most systems.
 
 ### Use mark-devkit as ego
 
@@ -451,6 +482,7 @@ they are in the `[global]` section.
 | `sync_base_url` | `sync_base_url` | `https://github.com/macaroni-os/{repo}` | The template of the kits URL; `{repo}` is replaced with the kit name. If not set and `meta_repo_url` is a remote URL, it's derived from it. |
 | `kits_path` | `kits_path` | `kits` | The directory of the kits: a relative path is under `meta_repo_path`, an absolute path is used as is. |
 | `extra_kits_path` | - | `/var/git/extra-kits` | The directory of the custom kits defined in `extra_kits`: a relative path is under `meta_repo_path`, an absolute path is used as is. Available only in `mark-ego.yml`. |
+| `sync_jobs` | - | `1` | The number of kits synced in parallel (option `--jobs` of `ego sync`). Available only in `mark-ego.yml`. |
 | `kits_depth` | `kits_depth` | `2` | The number of commits to fetch for every kit. The value `0` means depth 1, like the original `ego` tool. |
 | `repos_conf_path` | `repos_conf_path` | `/etc/portage/repos.conf` | The directory where the `ego-<kit>` files are written. |
 | `main_repo` | - | `core-kit` | The main repository: `main-repo` of `repos.conf`, the kit with the arch profiles and the default repository of the profiles without a `repo:` prefix. Available only in `mark-ego.yml`. |
@@ -745,7 +777,7 @@ the transition. These are the differences.
 
 | Original `ego` | `mark-devkit ego` | Notes |
 |---|---|---|
-| `ego sync [--kits\|--no-kits] [--meta\|--no-meta] [--config\|--no-config] [--dest]` | `ego sync` | Same flags. New flags: `--deep`, `--quiet`, `--verbose`, `--show-summary`, `--write-summary-file`. |
+| `ego sync [--kits\|--no-kits] [--meta\|--no-meta] [--config\|--no-config] [--dest]` | `ego sync` | Same flags. New flags: `--deep`, `--jobs`, `--quiet`, `--verbose`, `--show-summary`, `--write-summary-file`. |
 | `ego sync --in-place` | `ego sync --no-meta --no-kits` | See below. |
 | `ego kit status`, `ego kit show`, `ego kit list` | `ego kit status` (alias `show`), `ego kit list` | New subcommands: `enable`, `disable`, `profiles`, `add-extra-kit`, `remove-extra-kit`, `add-community-url`, `remove-community-url`. |
 | - | `ego show-community` | The kits exposed by the communities. |
@@ -804,6 +836,9 @@ branch changes.
 * The repositories are synced with the same code of `kit clone` (go-git) and the
   owner of the files is restored after a sync executed as root, while the original
   tool runs `git` as the sync user.
+* The kits could be synced in parallel (`sync_jobs` option or `ego sync --jobs`),
+  while the original tool syncs one kit at a time. See
+  [Parallel sync](#parallel-sync).
 
 ### Profiles
 
