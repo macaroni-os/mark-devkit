@@ -1,3 +1,17 @@
+# Release 0.39.3 - Dec 20, 2026
+
+* `ego sync`: add support for parallel fetching of git repositories
+
+* `ego sync`: integrate multibar view on sync repos (using mpb library)
+
+# Release 0.39.2 - Dec 20, 2026
+
+* review Git clone function
+
+# Release 0.39.1 - Dec 19, 2026
+
+* add support for manage symlinks to `ego` and `epro`
+
 # Release 0.39.0 - Dec 19, 2026
 
 * add `ego` commands as replacer of Funtoo `ego` tool.
