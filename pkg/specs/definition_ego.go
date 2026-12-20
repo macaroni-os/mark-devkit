@@ -38,6 +38,8 @@ type EgoConfig struct {
 	SyncBaseUrl  string `yaml:"sync_base_url,omitempty" json:"sync_base_url,omitempty"`
 	KitsPath     string `yaml:"kits_path,omitempty" json:"kits_path,omitempty"`
 	KitsDepth    *int   `yaml:"kits_depth,omitempty" json:"kits_depth,omitempty"`
+	// Number of kits synced in parallel.
+	SyncJobs int `yaml:"sync_jobs,omitempty" json:"sync_jobs,omitempty"`
 	// Directory of the custom kits (extra_kits). A relative path
 	// is relative to the meta-repo path.
 	ExtraKitsPath string `yaml:"extra_kits_path,omitempty" json:"extra_kits_path,omitempty"`

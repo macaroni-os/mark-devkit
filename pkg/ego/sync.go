@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"github.com/macaroni-os/mark-devkit/pkg/helpers"
 	kitops "github.com/macaroni-os/mark-devkit/pkg/kit"
@@ -35,6 +36,8 @@ type SyncOpts struct {
 	// Reduce the output: hide the git progress and print
 	// only one line for every synced repository.
 	Quiet bool
+	// Number of kits synced in parallel. 0 means the sync_jobs option.
+	Jobs int
 
 	// The list of the synced kits with the commit sha1.
 	Results []*specs.ReposcanKit
@@ -146,7 +149,7 @@ func getRepoBranch(dir, remoteName string) (string, error) {
 // branch tracked is different from the requested branch. go-git
 // doesn't support the fetch of a new branch with a single
 // branch clone so a new clone is needed.
-func (e *Ego) checkRepoBranch(name, dir, branch string) error {
+func (e *Ego) checkRepoBranch(name, dir, branch string, rep kitReporter) error {
 	if branch == "" || !utils.Exists(filepath.Join(dir, ".git")) {
 		return nil
 	}
@@ -159,9 +162,14 @@ func (e *Ego) checkRepoBranch(name, dir, branch string) error {
 		return nil
 	}
 
-	e.Logger.InfoC(e.Logger.Aurora.Yellow(
-		fmt.Sprintf(":recycling_symbol:[%s] Branch changed from %s to %s: re-cloning...",
-			name, current, branch)))
+	text := fmt.Sprintf("Branch changed from %s to %s: re-cloning...", current, branch)
+	if rep != nil {
+		rep.Info(text, e.Logger.Aurora.Yellow(
+			fmt.Sprintf(":recycling_symbol:[%s] %s", name, text)))
+	} else {
+		e.Logger.InfoC(e.Logger.Aurora.Yellow(
+			fmt.Sprintf(":recycling_symbol:[%s] %s", name, text)))
+	}
 
 	return os.RemoveAll(dir)
 }
@@ -207,60 +215,100 @@ func (e *Ego) SyncMetaRepo(opts *SyncOpts) error {
 		Branch: e.Config.GetRelease(),
 	}
 
-	e.syncInfo(opts, e.Logger.Aurora.Bold(
-		fmt.Sprintf(":factory:[%s] Syncing branch %s ...",
-			kit.Name, kit.Branch)))
-
-	err := prepareRepoDir(kit.Name, metaRepoPath)
-	if err != nil {
-		return err
+	// The meta-repo uses the same output of the kits: the progress
+	// bar when the kits are synced in parallel on a terminal.
+	ekit := &EgoKit{Name: kit.Name, Branch: kit.Branch, DefaultBranch: kit.Branch}
+	var bars *syncBars
+	var rep kitReporter
+	if e.getSyncJobs(opts) > 1 && useBars(opts) {
+		bars = newSyncBars(e)
+		rep = bars.newReporter(ekit, metaRepoPath)
+	} else {
+		rep = &logReporter{e: e, opts: opts, kit: ekit}
 	}
 
-	err = e.checkRepoBranch(kit.Name, metaRepoPath, kit.Branch)
-	if err != nil {
-		return err
+	results, err := e.syncMetaRepo(kit, metaRepoPath, opts, rep)
+	if bars != nil {
+		rep.Done(results, err)
+		bars.Wait()
+	} else if err == nil {
+		rep.Done(results, nil)
 	}
-
-	err = helpers.EnsureDirWithoutIds(filepath.Dir(metaRepoPath), 0755)
-	if err != nil {
-		return err
-	}
-
-	cloneOpts := e.newCloneOptions(opts, e.getDepth(opts, nil))
-	err = kitops.Clone(kit, metaRepoPath, cloneOpts)
 	if err != nil {
 		return fmt.Errorf("error on sync meta-repo: %s", err.Error())
 	}
-	e.syncDone(opts, kit.Name, kit.Branch, cloneOpts.Results)
 
 	return nil
 }
 
-func (e *Ego) syncKit(kit *EgoKit, opts *SyncOpts) error {
+func (e *Ego) syncMetaRepo(kit *specs.ReposcanKit, metaRepoPath string,
+	opts *SyncOpts, rep kitReporter) ([]*specs.ReposcanKit, error) {
+
+	rep.Start()
+
+	err := prepareRepoDir(kit.Name, metaRepoPath)
+	if err != nil {
+		return nil, err
+	}
+
+	err = e.checkRepoBranch(kit.Name, metaRepoPath, kit.Branch, rep)
+	if err != nil {
+		return nil, err
+	}
+
+	err = helpers.EnsureDirWithoutIds(filepath.Dir(metaRepoPath), 0755)
+	if err != nil {
+		return nil, err
+	}
+
+	cloneOpts := e.newReporterCloneOptions(opts, e.getDepth(opts, nil), rep)
+	err = kitops.Clone(kit, metaRepoPath, cloneOpts)
+	if err != nil {
+		return nil, err
+	}
+
+	return cloneOpts.Results, nil
+}
+
+// getSyncJobs returns the number of kits synced in parallel.
+func (e *Ego) getSyncJobs(opts *SyncOpts) int {
+	if opts.Jobs > 0 {
+		return opts.Jobs
+	}
+	return e.Config.GetSyncJobs()
+}
+
+// newReporterCloneOptions returns the clone options with the git
+// progress of the reporter, if available.
+func (e *Ego) newReporterCloneOptions(opts *SyncOpts, depth int, rep kitReporter) *kitops.CloneOptions {
+	ans := e.newCloneOptions(opts, depth)
+	if w := rep.Progress(); w != nil {
+		ans.GitCloneOptions.Progress = w
+		// The messages of the clone are replaced by the reporter.
+		ans.Quiet = true
+	}
+	return ans
+}
+
+// syncKit syncs the kit and returns the results of the sync.
+func (e *Ego) syncKit(kit *EgoKit, opts *SyncOpts, rep kitReporter) ([]*specs.ReposcanKit, error) {
 	kitDir := e.GetKitDir(kit)
 
-	if kit.Branch == kit.DefaultBranch || kit.Source == KitSourceCustom {
-		e.syncInfo(opts, e.Logger.Aurora.Bold(
-			fmt.Sprintf(":factory:[%s] Syncing branch %s ...", kit.Name, kit.Branch)))
-	} else {
-		e.syncInfo(opts, e.Logger.Aurora.Bold(
-			fmt.Sprintf(":factory:[%s] Syncing branch %s (non-default) ...",
-				kit.Name, e.Logger.Aurora.Green(kit.Branch))))
-	}
+	rep.Start()
 
 	err := prepareRepoDir(kit.Name, kitDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	err = helpers.EnsureDirWithoutIds(filepath.Dir(kitDir), 0755)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	err = e.checkRepoBranch(kit.Name, kitDir, kit.Branch)
+	err = e.checkRepoBranch(kit.Name, kitDir, kit.Branch, rep)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	// The kit is moved to the commit if defined, otherwise
@@ -273,33 +321,28 @@ func (e *Ego) syncKit(kit *EgoKit, opts *SyncOpts) error {
 	}
 
 	depth := e.getDepth(opts, kit.Depth)
-	cloneOpts := e.newCloneOptions(opts, depth)
+	cloneOpts := e.newReporterCloneOptions(opts, depth, rep)
 	err = kitops.Clone(rkit, kitDir, cloneOpts)
 	if err != nil && rkit.CommitSha1 != "" && depth > 0 {
 		// The sha1 could be not available with the fetched
 		// commits. go-git doesn't support unshallow of an existing
 		// repository so I retry with a new clone without depth limit.
-		e.Logger.Warning(fmt.Sprintf(
-			"[%s] %s. Retrying with a full clone...", kit.Name, err.Error()))
+		rep.Warning(fmt.Sprintf("%s. Retrying with a full clone...", err.Error()))
 		if err = os.RemoveAll(kitDir); err != nil {
-			return err
+			return nil, err
 		}
-		cloneOpts = e.newCloneOptions(opts, 0)
+		cloneOpts = e.newReporterCloneOptions(opts, 0, rep)
 		err = kitops.Clone(rkit, kitDir, cloneOpts)
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	opts.Results = append(opts.Results, cloneOpts.Results...)
-	e.syncDone(opts, kit.Name, kit.Branch, cloneOpts.Results)
-
-	return nil
+	return cloneOpts.Results, nil
 }
 
 func (e *Ego) SyncKits(res *KitsResolution, opts *SyncOpts) error {
-	fails := []string{}
-
+	kits := []*EgoKit{}
 	for _, kit := range res.Kits {
 		if !kit.Enabled {
 			e.Logger.Debug(fmt.Sprintf("Skipping kit %s disabled (%s).",
@@ -316,13 +359,64 @@ func (e *Ego) SyncKits(res *KitsResolution, opts *SyncOpts) error {
 				"specified %s branch %s is missing! Is it included in this release?",
 				kit.Name, kit.Branch)
 		}
+		kits = append(kits, kit)
+	}
 
-		err := e.syncKit(kit, opts)
-		if err != nil {
-			e.Logger.Error(fmt.Sprintf("There was an error syncing %s: %s",
-				kit.Name, err.Error()))
-			fails = append(fails, kit.Name)
+	jobs := max(min(e.getSyncJobs(opts), len(kits)), 1)
+
+	// With more jobs the git progress of the kits is shown with
+	// the progress bars or it's disabled.
+	kopts := *opts
+	var bars *syncBars
+	if jobs > 1 {
+		if useBars(opts) {
+			bars = newSyncBars(e)
+		} else {
+			kopts.Progress = false
 		}
+	}
+
+	// Every goroutine writes only the elements of its kit:
+	// the results are merged at the end in the order of the kits.
+	results := make([][]*specs.ReposcanKit, len(kits))
+	errs := make([]error, len(kits))
+
+	sem := make(chan struct{}, jobs)
+	var wg sync.WaitGroup
+	for i, kit := range kits {
+		var rep kitReporter
+		if bars != nil {
+			rep = bars.newReporter(kit, e.GetKitDir(kit))
+		} else {
+			rep = &logReporter{e: e, opts: &kopts, kit: kit}
+		}
+
+		sem <- struct{}{}
+		wg.Add(1)
+		go func(i int, kit *EgoKit, rep kitReporter) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			results[i], errs[i] = e.syncKit(kit, &kopts, rep)
+			rep.Done(results[i], errs[i])
+		}(i, kit, rep)
+	}
+	wg.Wait()
+	if bars != nil {
+		bars.Wait()
+	}
+
+	fails := []string{}
+	for i, kit := range kits {
+		if errs[i] != nil {
+			if bars != nil {
+				// With the bars the errors are printed at the end.
+				e.Logger.Error(fmt.Sprintf("There was an error syncing %s: %s",
+					kit.Name, errs[i].Error()))
+			}
+			fails = append(fails, kit.Name)
+			continue
+		}
+		opts.Results = append(opts.Results, results[i]...)
 	}
 
 	if len(fails) > 0 {

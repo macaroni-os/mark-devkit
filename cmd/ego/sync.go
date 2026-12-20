@@ -29,6 +29,8 @@ $> mark-devkit ego sync --no-kits
 
 $> mark-devkit ego sync --quiet
 
+$> mark-devkit ego sync --jobs 4
+
 $> mark-devkit ego sync --dest /tmp/meta-repo
 `,
 		Run: func(cmd *cobra.Command, args []string) {
@@ -43,6 +45,7 @@ $> mark-devkit ego sync --dest /tmp/meta-repo
 			showSummary, _ := cmd.Flags().GetBool("show-summary")
 			quiet, _ := cmd.Flags().GetBool("quiet")
 			writeSummaryFile, _ := cmd.Flags().GetString("write-summary-file")
+			jobs, _ := cmd.Flags().GetInt("jobs")
 
 			e := loadEgo(cmd)
 
@@ -55,6 +58,7 @@ $> mark-devkit ego sync --dest /tmp/meta-repo
 			opts.Verbose = verbose
 			opts.Progress = !showSummary
 			opts.Quiet = quiet
+			opts.Jobs = jobs
 
 			log.InfoC(log.Aurora.Bold(
 				fmt.Sprintf(":mask:Syncing release %s (config %s)",
@@ -95,6 +99,8 @@ $> mark-devkit ego sync --dest /tmp/meta-repo
 	flags.Bool("verbose", false, "Show additional informations.")
 	flags.BoolP("quiet", "q", false,
 		"Reduce the output verbosity and hide the git output.")
+	flags.IntP("jobs", "j", 0,
+		"Number of kits synced in parallel (sync_jobs option, default 1).")
 	flags.Bool("show-summary", false, "Show YAML summary results of the synced kits.")
 	flags.String("write-summary-file", "",
 		"Write the sync summary to the specified file in YAML format.")

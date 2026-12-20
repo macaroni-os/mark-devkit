@@ -5,6 +5,7 @@ See AUTHORS and LICENSE for the license details and contributors.
 package ego_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -112,5 +113,50 @@ var _ = Describe("Sync kits", func() {
 		}
 		Expect(e.SyncKits(&KitsResolution{Kits: []*EgoKit{kit}}, opts)).To(
 			MatchError(ContainSubstring("specified core-kit branch mark-testing is missing")))
+	})
+
+	It("Kits synced in parallel", func() {
+		res := &KitsResolution{}
+		heads := []string{}
+		dir := GinkgoT().TempDir()
+		for i := 0; i < 5; i++ {
+			name := fmt.Sprintf("kit%d", i)
+			u := filepath.Join(dir, name)
+			c := newKitRepo(u)
+			heads = append(heads, c[1])
+			res.Kits = append(res.Kits, &EgoKit{
+				Name: name, Url: u, Branch: "mark-testing",
+				Source: KitSourceCustom, Enabled: true,
+			})
+		}
+		// A kit with an invalid url fails without stopping the others.
+		res.Kits = append(res.Kits[:2], append([]*EgoKit{{
+			Name: "bad-kit", Url: filepath.Join(dir, "missing"), Branch: "mark-testing",
+			Source: KitSourceCustom, Enabled: true,
+		}}, res.Kits[2:]...)...)
+
+		popts := NewSyncOpts()
+		popts.Progress = false
+		popts.Quiet = true
+		popts.Jobs = 3
+		err := e.SyncKits(res, popts)
+		Expect(err).To(MatchError(ContainSubstring("[bad-kit]")))
+
+		// The results are in the order of the kits.
+		names := []string{}
+		for _, r := range popts.Results {
+			names = append(names, r.Name)
+		}
+		Expect(names).To(Equal([]string{"kit0", "kit1", "kit2", "kit3", "kit4"}))
+		for i, r := range popts.Results {
+			Expect(r.CommitSha1).To(Equal(heads[i]))
+			Expect(repoHead(e.GetKitDir(res.GetKit(r.Name)))).To(Equal(heads[i]))
+		}
+	})
+
+	It("Sync jobs of the configuration", func() {
+		Expect(e.Config.GetSyncJobs()).To(Equal(1))
+		e.Config.SyncJobs = 4
+		Expect(e.Config.GetSyncJobs()).To(Equal(4))
 	})
 })

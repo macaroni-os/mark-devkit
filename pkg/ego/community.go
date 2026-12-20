@@ -63,7 +63,7 @@ func (e *Ego) SyncCommunity(community *specs.ReposcanKit, opts *SyncOpts) error 
 		return err
 	}
 
-	err = e.checkRepoBranch(community.Name, dir, community.Branch)
+	err = e.checkRepoBranch(community.Name, dir, community.Branch, nil)
 	if err != nil {
 		return err
 	}

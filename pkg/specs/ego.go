@@ -290,6 +290,14 @@ func (c *EgoConfig) GetKitsDepth() int {
 	return *c.KitsDepth
 }
 
+// GetSyncJobs returns the number of kits synced in parallel.
+func (c *EgoConfig) GetSyncJobs() int {
+	if c.SyncJobs <= 0 {
+		return 1
+	}
+	return c.SyncJobs
+}
+
 func (c *EgoConfig) GetReposConfPath() string {
 	if c.ReposConfPath == "" {
 		return JoinRootPath(c.RootPath, EGO_DEFAULT_REPOS_CONF_PATH)
