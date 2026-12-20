@@ -137,14 +137,15 @@ func Clone(k *specs.ReposcanKit, targetdir string, o *CloneOptions) error {
 			return err
 		}
 
-		// go-git fails the pull of a shallow repository when the remote
-		// has more new commits than the depth (object not found): the
-		// fast-forward check needs the missing commits. A shallow
+		// go-git fails the pull of a shallow repository, or of a pull with
+		// depth that makes it shallow, when the remote has more new commits
+		// than the depth (object not found or non-fast-forward update): the
+		// fast-forward check needs the missing commits. In these cases the
 		// repository is aligned to the remote branch with fetch and reset.
 		shallows, _ := r.Storer.Shallow()
 
 		upToDate := false
-		if len(shallows) > 0 {
+		if len(shallows) > 0 || opts.Depth > 0 {
 			upToDate, err = updateShallowRepo(r, k, &opts)
 			if err != nil {
 				return fmt.Errorf("error on update repo %s for branch %s: %s",
@@ -318,8 +319,10 @@ func updateShallowRepo(r *git.Repository, k *specs.ReposcanKit, opts *git.CloneO
 		return !fetched, err
 	}
 
+	// Without new commits on the remote the local branch is not
+	// changed: like the pull, the local commits are preserved.
 	head, err := r.Head()
-	if err == nil && head.Name() == branchRef && head.Hash() == ref.Hash() {
+	if err == nil && head.Name() == branchRef && (head.Hash() == ref.Hash() || !fetched) {
 		return true, nil
 	}
 

@@ -115,6 +115,20 @@ var _ = Describe("Clone", func() {
 		Expect(readme()).To(Equal("5"))
 	})
 
+	It("Full repository updated with depth", func() {
+		// Like a kit cloned without depth limit and synced with depth.
+		kit.CommitSha1 = addCommits(1)
+		clone(0)
+		Expect(head()).To(Equal(kit.CommitSha1))
+
+		for _, n := range []int{3, 1, 4} {
+			kit.CommitSha1 = addCommits(n)
+			clone(2)
+			Expect(head()).To(Equal(kit.CommitSha1))
+			Expect(readme()).To(Equal(fmt.Sprintf("%d", counter)))
+		}
+	})
+
 	It("Full repository", func() {
 		clone(0)
 
