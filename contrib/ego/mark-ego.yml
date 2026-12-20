@@ -16,6 +16,9 @@ meta_repo_url: https://github.com/macaroni-os/meta-repo
 # kits_path: kits
 # extra_kits_path: /var/git/extra-kits
 # kits_depth: 2
+#
+# The number of kits synced in parallel.
+# sync_jobs: 1
 # repos_conf_path: /etc/portage/repos.conf
 # sync_user: portage
 #
