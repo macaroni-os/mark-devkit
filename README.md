@@ -524,8 +524,8 @@ extra_kits:
     priority: 10
 ```
 
-You can also define one custom kit per regular `.yml` file in the directories
-listed in `extra_kits_dirs`. Each file contains a single mapping with the same
+You can also define one custom kit per `.yml` or `.yaml` file (symlinks are
+followed) in the directories listed in `extra_kits_dirs`. Each file contains a single mapping with the same
 fields as an item in `extra_kits`. Use a unique kit name across the main
 configuration and all directories. `ego kit add-extra-kit` writes to
 `extra_kits` in the main configuration.
