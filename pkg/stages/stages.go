@@ -38,7 +38,7 @@ func (s *Stage) Files() []*Object {
 	return append([]*Object{s.Object}, s.Companions...)
 }
 
-// Size returns the size of the stage and its companions.
+// TotalSize returns the size of the stage and its companions.
 func (s *Stage) TotalSize() int64 {
 	ans := int64(0)
 	for _, f := range s.Files() {
