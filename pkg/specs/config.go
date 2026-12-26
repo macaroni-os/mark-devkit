@@ -13,7 +13,7 @@ import (
 const (
 	MARKDEVKIT_CONFIGNAME = "mark-devkit"
 	MARKDEVKIT_ENV_PREFIX = "MARKDEVKIT"
-	MARKDEVKIT_VERSION    = `0.39.3`
+	MARKDEVKIT_VERSION    = `0.40.0`
 )
 
 type MarkDevkitConfig struct {
