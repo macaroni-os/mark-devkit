@@ -1,0 +1,51 @@
+# Specfile of the stage3 tarballs of terragon.
+#
+# $> mark-devkit stages prune --specfile stage3-terragon.yml --dry-run
+# $> mark-devkit stages prune --specfile stage3-terragon.yml
+# $> mark-devkit stages catalog --specfile stage3-terragon.yml --to site/static/meta/stage3.json
+#
+# The S3 credentials are read from the flags --minio-* or from the
+# environment variables MINIO_URL, MINIO_BUCKET, MINIO_ID, MINIO_SECRET
+# and MINIO_REGION.
+
+stages:
+  # The fields are read from the name of the file: the directory
+  # with the date is optional. The group date (YYYY-MM-DD) is mandatory.
+  # The catalog uses the groups arch, subarch, release and branch.
+  pattern: '^stage3-(?P<arch>[^-]+-[^-]+)-(?P<subarch>.+?)-(?P<release>mark(?:-[0-9]+)?)\+(?P<flavor>[^+]+)(?:\+(?P<branch>.+))?-(?P<date>\d{4}-\d{2}-\d{2})\.tar\.xz$'
+  # The versions of the same stage.
+  group_by: [release, flavor, branch, arch, subarch]
+  # Files of the stage removed and published with it.
+  companions: [".md5", ".sha256", ".asc"]
+
+retention:
+  # Number of versions to keep for every group.
+  keep: 3
+  # The files more recent than this duration are never removed.
+  min_age: 1h
+  # The first rule matched overrides keep.
+  rules:
+    - match: { branch: mark-experimental }
+      keep: 1
+    - match: { branch: mark-iii }
+      keep: 5
+
+targets:
+  - name: cdn
+    type: s3
+    # bucket: macaroni-mark   # default from --minio-bucket/MINIO_BUCKET
+    prefix: mark-stages/
+    # recursive: true         # default true
+  - name: local
+    type: dir
+    path: /srv/stages/terragon
+
+catalog:
+  targets: [cdn]
+  # Shared public URL for all targets. Stage URLs use <base_url>/<key>.
+  base_url: https://<public-url>/mark-stages
+  # Versions of every group in the catalog.
+  keep: 1
+  exclude:
+    - { release: next }
+  # file: site/static/meta/stage3.json

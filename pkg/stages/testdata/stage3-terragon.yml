@@ -1,0 +1,28 @@
+stages:
+  pattern: '^stage3-(?P<arch>[^-]+-[^-]+)-(?P<subarch>.+?)-(?P<release>mark(?:-[0-9]+)?|next)\+(?P<flavor>[^+]+)(?:\+(?P<branch>.+))?-(?P<date>\d{4}-\d{2}-\d{2})\.tar\.xz$'
+  group_by: [release, flavor, branch, arch, subarch]
+  companions: [".md5", ".sha256", ".asc"]
+
+retention:
+  keep: 3
+  min_age: 1h
+  rules:
+    - match: { branch: mark-experimental }
+      keep: 1
+    - match: { branch: mark-iii }
+      keep: 5
+
+targets:
+  - name: cdn
+    type: s3
+    prefix: terragon/
+  - name: local
+    type: dir
+    path: /srv/stages/terragon
+
+catalog:
+  targets: [cdn]
+  base_url: https://cdn.example.org/mark-stages-terragon/
+  keep: 1
+  exclude:
+    - { release: next }

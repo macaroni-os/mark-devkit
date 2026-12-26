@@ -71,6 +71,7 @@ func initCommand(rootCmd *cobra.Command, config *specs.MarkDevkitConfig) {
 		diagnoseCmdCommand(config),
 		kitCmdCommand(config),
 		egoCmdCommand(config),
+		stagesCmdCommand(config),
 	)
 }
 

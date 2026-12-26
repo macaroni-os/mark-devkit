@@ -6,7 +6,6 @@ package kit
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -20,7 +19,6 @@ import (
 
 	"github.com/macaroni-os/macaronictl/pkg/utils"
 	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
 type FetcherS3 struct {
@@ -32,74 +30,16 @@ type FetcherS3 struct {
 }
 
 func NewFetcherS3(c *specs.MarkDevkitConfig, opts map[string]string) (*FetcherS3, error) {
-	if _, ok := opts["minio-bucket"]; !ok {
-		return nil, errors.New("Minio bucket is mandatory")
-	}
-
-	if _, ok := opts["minio-endpoint"]; !ok {
-		return nil, errors.New("Minio endpoint is mandatory")
-	}
-
-	if _, ok := opts["minio-keyid"]; !ok {
-		return nil, errors.New("Minio key ID is mandatory")
-	}
-
-	if _, ok := opts["minio-secret"]; !ok {
-		return nil, errors.New("Minio secret Access key is mandatory")
+	mClient, err := helpers.NewMinioClient(opts)
+	if err != nil {
+		return nil, err
 	}
 
 	ans := &FetcherS3{
 		FetcherCommon: NewFetcherCommon(c),
 		Bucket:        opts["minio-bucket"],
 		Prefix:        opts["minio-prefix"],
-	}
-
-	minioRegion := ""
-	minioSsl := true
-	if _, ok := opts["minio-region"]; ok {
-		minioRegion = opts["minio-region"]
-	}
-
-	if _, ok := opts["minio-ssl"]; ok {
-		if opts["minio-ssl"] == "false" {
-			minioSsl = false
-		}
-	}
-
-	var mClient *minio.Client
-	var err error
-
-	mOpts := &minio.Options{
-		Creds: credentials.NewStaticV4(
-			opts["minio-keyid"],
-			opts["minio-secret"],
-			"",
-		),
-		Secure: minioSsl,
-	}
-	if minioRegion != "" {
-		mOpts.Region = minioRegion
-	}
-
-	mClient, err = minio.New(
-		opts["minio-endpoint"],
-		mOpts,
-	)
-	if err != nil {
-		return nil, errors.New("Error on create minio client: " + err.Error())
-	}
-
-	ans.MinioClient = mClient
-
-	// Check if the bucket exists
-	found, err := ans.MinioClient.BucketExists(context.Background(), ans.Bucket)
-	if err != nil {
-		return nil, errors.New(
-			fmt.Sprintf("Error on check if the bucket %s: %s", ans.Bucket, err.Error()))
-	}
-
-	if !found {
-		return nil, errors.New(fmt.Sprintf("Bucket %s not found", ans.Bucket))
+		MinioClient:   mClient,
 	}
 
 	return ans, nil
