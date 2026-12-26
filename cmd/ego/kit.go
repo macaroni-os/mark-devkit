@@ -6,6 +6,7 @@
 package cmdego
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/macaroni-os/mark-devkit/pkg/ego"
@@ -70,7 +71,9 @@ func egoKitToggleCommand(enable bool) *cobra.Command {
 		Long: short + `
 
 The changes are stored in the /etc/mark-ego.yml file.
-Run 'mark-devkit ego sync' to apply the changes.
+Disabling a custom kit immediately removes its generated repos.conf file
+and updates the Portage profile.
+Run 'mark-devkit ego sync' to apply other changes.
 
 $> mark-devkit ego kit ` + use + ` xlibre-kit
 
@@ -83,6 +86,7 @@ $> mark-devkit ego kit ` + use + ` --profile xlibre
 
 			e, res := loadEgoWithMetadata(cmd)
 
+			var removeReposConf []string
 			for _, name := range args {
 				if profile {
 					if _, ok := e.Meta.KitInfo.KitProfiles[name]; !ok {
@@ -98,15 +102,13 @@ $> mark-devkit ego kit ` + use + ` --profile xlibre
 					if kit == nil {
 						log.Fatal(fmt.Sprintf("Kit %s not available.", name))
 					}
-					if kit.Source == ego.KitSourceCustom {
-						log.Fatal(fmt.Sprintf(
-							"Kit %s is a custom kit. Edit the extra_kits option of %s.",
-							name, e.Config.File))
-					}
 					if enable {
 						e.Config.EnableKit(name)
 					} else {
 						e.Config.DisableKit(name)
+						if kit.Source == ego.KitSourceCustom {
+							removeReposConf = append(removeReposConf, name)
+						}
 					}
 				}
 			}
@@ -122,6 +124,24 @@ $> mark-devkit ego kit ` + use + ` --profile xlibre
 				log.Fatal(err.Error())
 			}
 
+			var removedRepos []string
+			var updateErrors []error
+			for _, name := range removeReposConf {
+				if err := e.RemoveKitReposConf(name); err != nil {
+					updateErrors = append(updateErrors, err)
+				} else {
+					removedRepos = append(removedRepos, name)
+				}
+			}
+			if len(removedRepos) > 0 {
+				if err := updateProfilesAfterKitDisable(e, res, removedRepos); err != nil {
+					updateErrors = append(updateErrors, fmt.Errorf("could not update profiles: %w", err))
+				}
+			}
+			if err := errors.Join(updateErrors...); err != nil {
+				log.Fatal(fmt.Sprintf("Configuration saved, but the Portage update failed: %s", err))
+			}
+
 			log.InfoC(log.Aurora.Bold(fmt.Sprintf(
 				":party_popper:Configuration %s updated. Run 'mark-devkit ego sync' to apply the changes.",
 				e.Config.File)))
@@ -133,6 +153,18 @@ $> mark-devkit ego kit ` + use + ` --profile xlibre
 	cmd.Flags().Bool("profile", false, "Manage kit profiles instead of kits.")
 
 	return cmd
+}
+
+func updateProfilesAfterKitDisable(e *ego.Ego, res *ego.KitsResolution, repos []string) error {
+	pm, err := ego.NewProfileManager(e, res)
+	if err != nil {
+		return err
+	}
+	if err := pm.RemoveRepoProfiles(repos); err != nil {
+		return err
+	}
+	pm.Writeout = true
+	return pm.Finalize()
 }
 
 func egoKitAddExtraKitCommand() *cobra.Command {

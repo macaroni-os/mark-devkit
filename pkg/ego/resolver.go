@@ -16,7 +16,7 @@ const (
 	KitSourceMeta = "meta"
 	// Kit defined in the kit_extras of the meta-repo.
 	KitSourceExtra = "extra"
-	// Kit defined by the user in the extra_kits option.
+	// Kit defined in extra_kits or loaded from extra_kits_dirs.
 	KitSourceCustom = "custom"
 )
 
@@ -216,7 +216,7 @@ func ResolveKits(c *specs.EgoConfig, m *MetaRepoData) (*KitsResolution, error) {
 	}
 
 	// Add the custom kits defined by the user
-	for _, ekit := range c.ExtraKits {
+	for _, ekit := range c.GetExtraKits() {
 		depth := ekit.Depth
 		if depth == nil {
 			d := c.GetKitsDepth()

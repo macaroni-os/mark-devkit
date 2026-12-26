@@ -130,6 +130,58 @@ extra_kits:
 		})
 	})
 
+	Context("Extra kit definition directories", func() {
+		It("loads the default directory under ROOT without a main configuration", func() {
+			root := GinkgoT().TempDir()
+			dir := JoinRootPath(root, EGO_DEFAULT_EXTRA_KITS_DIR)
+			Expect(os.MkdirAll(dir, 0755)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(dir, "external.yml"),
+				[]byte("name: external-kit\nurl: https://example.org/external.git\n"), 0644)).To(Succeed())
+
+			c, err := LoadEgoConfig("", root)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(c.GetExtraKit("external-kit")).NotTo(BeNil())
+			Expect(c.ExtraKits).To(BeEmpty())
+			Expect(c.RemoveExtraKit("external-kit")).To(MatchError(ContainSubstring("extra_kits_dirs")))
+			c.DisableKit("external-kit")
+			Expect(c.Write()).To(Succeed())
+			contents, err := os.ReadFile(c.File)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(contents)).To(ContainSubstring("disabled_kits:"))
+			Expect(string(contents)).NotTo(ContainSubstring("https://example.org/external.git"))
+		})
+
+		It("loads multiple configured directories and reports duplicate names", func() {
+			root := GinkgoT().TempDir()
+			first := JoinRootPath(root, "/first")
+			second := JoinRootPath(root, "/second")
+			Expect(os.Mkdir(first, 0755)).To(Succeed())
+			Expect(os.Mkdir(second, 0755)).To(Succeed())
+			file := filepath.Join(root, "mark-ego.yml")
+			Expect(os.WriteFile(file, []byte(`extra_kits_dirs: [/first, /missing, /second]
+extra_kits:
+  - name: inline-kit
+    url: https://example.org/inline.git
+`), 0644)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(first, "one.yml"),
+				[]byte("name: first-kit\nurl: https://example.org/first.git\n"), 0644)).To(Succeed())
+			fragment := filepath.Join(second, "two.yml")
+			Expect(os.WriteFile(fragment,
+				[]byte("name: second-kit\nurl: https://example.org/second.git\n"), 0644)).To(Succeed())
+
+			c, err := LoadEgoConfig(file, root)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(c.GetExtraKits()).To(HaveLen(3))
+			Expect(c.AddExtraKit(&ReposcanKit{Name: "second-kit", Url: "https://example.org/dup.git"})).
+				To(MatchError(ContainSubstring("already present")))
+
+			Expect(os.WriteFile(fragment,
+				[]byte("name: inline-kit\nurl: https://example.org/dup.git\n"), 0644)).To(Succeed())
+			_, err = LoadEgoConfig(file, root)
+			Expect(err).To(MatchError(And(ContainSubstring(fragment), ContainSubstring(file))))
+		})
+	})
+
 	Context("Local meta", func() {
 		c := NewEgoConfig()
 		c.MetaRepoUrl = "file:///var/tmp/meta"

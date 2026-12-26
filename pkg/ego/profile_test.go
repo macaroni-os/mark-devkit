@@ -229,6 +229,32 @@ var _ = Describe("Profiles", func() {
 		Expect(err).To(MatchError(ContainSubstring("use the same directory")))
 	})
 
+	It("Updates the parent after disabling a kit", func() {
+		addKit("core-kit", markProfiles, markDirs...)
+		addKit("extra-kit", markProfiles, "mark/mixins/extra", "mark/python/mark")
+		writeParent(
+			"core-kit:mark/arch/x86-64bit",
+			"core-kit:mark/mixins/gnome",
+			"extra-kit:mark/mixins/extra",
+			"extra-kit:mark/python/mark",
+		)
+
+		c := specs.NewEgoConfig()
+		c.RootPath = root
+		e := NewEgo(c)
+		Expect(e.RemoveKitReposConf("extra-kit")).To(Succeed())
+		pm, err := NewProfileManager(e, nil)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(pm.RemoveRepoProfiles([]string{"extra-kit"})).To(Succeed())
+		pm.Writeout = true
+		Expect(pm.Finalize()).To(Succeed())
+		Expect(readParent()).To(Equal([]string{
+			"core-kit:mark/arch/x86-64bit",
+			"core-kit:mark/mixins/gnome",
+			"core-kit:mark/python/mark",
+		}))
+	})
+
 	It("Invalid file of another kit", func() {
 		addKit("core-kit", markProfiles, markDirs...)
 		addKit("foo-kit", "profiles:\n  flavor: a\n  mix-ins: a\n", "a/foo")

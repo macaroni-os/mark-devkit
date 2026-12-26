@@ -482,6 +482,7 @@ they are in the `[global]` section.
 | `sync_base_url` | `sync_base_url` | `https://github.com/macaroni-os/{repo}` | The template of the kits URL; `{repo}` is replaced with the kit name. If not set and `meta_repo_url` is a remote URL, it's derived from it. |
 | `kits_path` | `kits_path` | `kits` | The directory of the kits: a relative path is under `meta_repo_path`, an absolute path is used as is. |
 | `extra_kits_path` | - | `/var/git/extra-kits` | The directory of the custom kits defined in `extra_kits`: a relative path is under `meta_repo_path`, an absolute path is used as is. Available only in `mark-ego.yml`. |
+| `extra_kits_dirs` | - | `[/etc/macaroni/mark-extra-kits.d/]` | Directories containing extra kit definitions. Paths are resolved under `ROOT`. Available only in `mark-ego.yml`. |
 | `sync_jobs` | - | `1` | The number of kits synced in parallel (option `--jobs` of `ego sync`). Available only in `mark-ego.yml`. |
 | `kits_depth` | `kits_depth` | `2` | The number of commits to fetch for every kit. The value `0` means depth 1, like the original `ego` tool. |
 | `repos_conf_path` | `repos_conf_path` | `/etc/portage/repos.conf` | The directory where the `ego-<kit>` files are written. |
@@ -495,7 +496,7 @@ they are in the `[global]` section.
 | `mark-ego.yml` | `ego.conf` | Description |
 |---|---|---|
 | `kits_branches: {kit: branch}` | `[kits]` `kit = branch` | Use a branch different from the default branch of the kit. |
-| `disabled_kits: [kit, ...]` | `[kits]` `kit = skip` | Disable kits of the release. |
+| `disabled_kits: [kit, ...]` | `[kits]` `kit = skip` | Disable kits of the release or custom kits. |
 | `enabled_kits: [kit, ...]` | - | Enable kits defined in `kit_extras`, that are disabled by default. |
 | `kit_profiles: [profile, ...]` | - | Enable kit profiles (`kit_profiles` of the meta-repo). |
 | `extra_kits: [...]` | - | Add custom kits not available in the meta-repo. |
@@ -522,6 +523,18 @@ extra_kits:
     branch: master
     priority: 10
 ```
+
+You can also define one custom kit per regular `.yml` file in the directories
+listed in `extra_kits_dirs`. Each file contains a single mapping with the same
+fields as an item in `extra_kits`. Use a unique kit name across the main
+configuration and all directories. `ego kit add-extra-kit` writes to
+`extra_kits` in the main configuration.
+
+`ego kit disable <name>` saves the custom kit in `disabled_kits` and immediately
+removes its generated `ego-<name>` file from `repos_conf_path`. It also updates
+`make.profile/parent` and removes direct references to the disabled kit. The kit
+definition and clone remain available. Run `ego kit enable <name>` followed by
+`ego sync` to restore the Portage entry.
 
 ### Communities
 

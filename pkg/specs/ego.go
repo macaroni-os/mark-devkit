@@ -45,25 +45,27 @@ func LoadEgoConfig(file, rootPath string) (*EgoConfig, error) {
 			file = markConfig
 		} else if _, err := os.Stat(legacyConfig); err == nil {
 			file = legacyConfig
-		} else {
-			ans := NewEgoConfig()
-			ans.RootPath = rootPath
-			ans.File = markConfig
-			return ans, nil
 		}
 	}
 
 	var ans *EgoConfig
 	var err error
-	if strings.HasSuffix(file, ".yml") || strings.HasSuffix(file, ".yaml") {
+	switch {
+	case file == "":
+		ans = NewEgoConfig()
+		ans.File = JoinRootPath(rootPath, EGO_MARK_CONFIG_FILE)
+	case strings.HasSuffix(file, ".yml") || strings.HasSuffix(file, ".yaml"):
 		ans, err = loadEgoYamlConfig(file)
-	} else {
+	default:
 		ans, err = loadEgoIniConfig(file)
 	}
 	if err != nil {
 		return nil, err
 	}
 	ans.RootPath = rootPath
+	if err := ans.loadExtraKitsDirs(); err != nil {
+		return nil, err
+	}
 
 	return ans, nil
 }
@@ -85,7 +87,7 @@ func loadEgoYamlConfig(file string) (*EgoConfig, error) {
 	ans.Format = EGO_CONFIG_FORMAT_YAML
 
 	for idx, ekit := range ans.ExtraKits {
-		if ekit.Name == "" {
+		if ekit == nil || ekit.Name == "" {
 			return nil, fmt.Errorf("extra kit with index %d without name", idx)
 		}
 		if ekit.Url == "" {
@@ -94,6 +96,58 @@ func loadEgoYamlConfig(file string) (*EgoConfig, error) {
 	}
 
 	return ans, nil
+}
+
+func (c *EgoConfig) loadExtraKitsDirs() error {
+	dirs := c.ExtraKitsDirs
+	if len(dirs) == 0 {
+		dirs = []string{EGO_DEFAULT_EXTRA_KITS_DIR}
+	}
+
+	sources := make(map[string]string)
+	for _, kit := range c.ExtraKits {
+		if previous, ok := sources[kit.Name]; ok {
+			return fmt.Errorf("%s: extra kit %q already defined in %s", c.File, kit.Name, previous)
+		}
+		sources[kit.Name] = c.File
+	}
+
+	for _, dir := range dirs {
+		dir = JoinRootPath(c.RootPath, filepath.Join("/", dir))
+		entries, err := os.ReadDir(dir)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		for _, entry := range entries {
+			if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".yml") {
+				continue
+			}
+			file := filepath.Join(dir, entry.Name())
+			data, err := os.ReadFile(file)
+			if err != nil {
+				return err
+			}
+			var kit ReposcanKit
+			if err := yaml.Unmarshal(data, &kit); err != nil {
+				return fmt.Errorf("error on parse file %s: %w", file, err)
+			}
+			if !filepath.IsLocal(kit.Name) || filepath.Base(kit.Name) != kit.Name || kit.Name == "." {
+				return fmt.Errorf("%s: invalid extra kit name %q", file, kit.Name)
+			}
+			if kit.Url == "" {
+				return fmt.Errorf("%s: extra kit %s without url", file, kit.Name)
+			}
+			if previous, ok := sources[kit.Name]; ok {
+				return fmt.Errorf("%s: extra kit %q already defined in %s", file, kit.Name, previous)
+			}
+			sources[kit.Name] = file
+			c.extraKitsFromDirs = append(c.extraKitsFromDirs, &kit)
+		}
+	}
+	return nil
 }
 
 func loadEgoIniConfig(file string) (*EgoConfig, error) {
@@ -358,10 +412,16 @@ func (c *EgoConfig) IsKitProfileEnabled(p string) bool {
 	return slices.Contains(c.KitProfiles, p)
 }
 
-func (c *EgoConfig) GetExtraKit(kit string) *ReposcanKit {
-	for idx := range c.ExtraKits {
-		if c.ExtraKits[idx].Name == kit {
-			return c.ExtraKits[idx]
+func (c *EgoConfig) GetExtraKits() []*ReposcanKit {
+	return slices.Concat(c.ExtraKits, c.extraKitsFromDirs)
+}
+
+func (c *EgoConfig) GetExtraKit(name string) *ReposcanKit {
+	for _, kits := range [][]*ReposcanKit{c.ExtraKits, c.extraKitsFromDirs} {
+		for _, kit := range kits {
+			if kit.Name == name {
+				return kit
+			}
 		}
 	}
 	return nil
@@ -384,11 +444,14 @@ func (c *EgoConfig) AddExtraKit(kit *ReposcanKit) error {
 
 // RemoveExtraKit removes a custom kit from the extra_kits list.
 func (c *EgoConfig) RemoveExtraKit(name string) error {
-	if c.GetExtraKit(name) == nil {
+	idx := slices.IndexFunc(c.ExtraKits, func(kit *ReposcanKit) bool { return kit.Name == name })
+	if idx < 0 {
+		if c.GetExtraKit(name) != nil {
+			return fmt.Errorf("extra kit %s is defined in extra_kits_dirs; edit its .yml file", name)
+		}
 		return fmt.Errorf("extra kit %s not present", name)
 	}
-	c.ExtraKits = slices.DeleteFunc(c.ExtraKits,
-		func(k *ReposcanKit) bool { return k.Name == name })
+	c.ExtraKits = slices.Delete(c.ExtraKits, idx, idx+1)
 	// Drop the kit from the enabled/disabled lists too.
 	c.EnabledKits = slices.DeleteFunc(c.EnabledKits,
 		func(k string) bool { return k == name })

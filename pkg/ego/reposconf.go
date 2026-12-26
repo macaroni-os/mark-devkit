@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/macaroni-os/mark-devkit/pkg/helpers"
 )
@@ -26,6 +27,18 @@ auto-sync = no
 priority = %d
 `
 )
+
+// RemoveKitReposConf removes the generated Portage entry for a kit.
+func (e *Ego) RemoveKitReposConf(name string) error {
+	if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "." {
+		return fmt.Errorf("invalid kit name %q", name)
+	}
+	file := filepath.Join(e.Config.GetReposConfPath(), egoReposConfPrefix+name)
+	if err := syscall.Unlink(file); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("unable to remove %s: %w", file, err)
+	}
+	return nil
+}
 
 // UpdateReposConf updates the repos.conf files of the enabled
 // kits and removes the stale files.

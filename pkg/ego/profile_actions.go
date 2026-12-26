@@ -388,6 +388,20 @@ func (pm *ProfileManager) Finalize() error {
 	return nil
 }
 
+// RemoveRepoProfiles drops direct parent entries referencing the given repos.
+func (pm *ProfileManager) RemoveRepoProfiles(repos []string) error {
+	var remove []*ProfileNode
+	for _, n := range append(pm.Nodes, pm.PythonNodes...) {
+		if slices.Contains(repos, n.Spec.RepoName) {
+			remove = append(remove, n)
+		}
+	}
+	if len(remove) == 0 {
+		return nil
+	}
+	return pm.removeNodes(remove)
+}
+
 func (pm *ProfileManager) removeNodes(nodes []*ProfileNode) error {
 	lines := []string{}
 	for _, n := range append(pm.Nodes, pm.PythonNodes...) {

@@ -16,6 +16,7 @@ const (
 	EGO_DEFAULT_META_REPO_PATH  = "/var/git/meta-repo"
 	EGO_DEFAULT_KITS_PATH       = "kits"
 	EGO_DEFAULT_EXTRA_KITS_PATH = "/var/git/extra-kits"
+	EGO_DEFAULT_EXTRA_KITS_DIR  = "/etc/macaroni/mark-extra-kits.d"
 	EGO_DEFAULT_KITS_DEPTH      = 2
 	EGO_DEFAULT_REPOS_CONF_PATH = "/etc/portage/repos.conf"
 	EGO_DEFAULT_MAIN_REPO       = "core-kit"
@@ -67,6 +68,8 @@ type EgoConfig struct {
 	// List of custom kits not available in the meta-repo. If the depth
 	// of the kit is not defined it is used the kits_depth option.
 	ExtraKits []*ReposcanKit `yaml:"extra_kits,omitempty" json:"extra_kits,omitempty"`
+	// Directories with individual extra kit definitions (*.yml).
+	ExtraKitsDirs []string `yaml:"extra_kits_dirs,omitempty" json:"extra_kits_dirs,omitempty"`
 	// List of the repositories with the kits exposed by a community
 	// (kits.json file) that could be added in the extra_kits option.
 	CommunitiesKits []*ReposcanKit `yaml:"communities_kits,omitempty" json:"communities_kits,omitempty"`
@@ -74,4 +77,6 @@ type EgoConfig struct {
 	File     string `yaml:"-" json:"-"`
 	Format   string `yaml:"-" json:"-"`
 	RootPath string `yaml:"-" json:"-"`
+
+	extraKitsFromDirs []*ReposcanKit
 }

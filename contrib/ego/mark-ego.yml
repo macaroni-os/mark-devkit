@@ -15,6 +15,7 @@ meta_repo_url: https://github.com/macaroni-os/meta-repo
 # sync_base_url: https://github.com/macaroni-os/{repo}
 # kits_path: kits
 # extra_kits_path: /var/git/extra-kits
+# extra_kits_dirs: [/etc/macaroni/mark-extra-kits.d/]
 # kits_depth: 2
 #
 # The number of kits synced in parallel.
