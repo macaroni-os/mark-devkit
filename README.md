@@ -872,6 +872,85 @@ is dismissed:
   original tool (`/usr/bin/ego`, `/usr/bin/epro`): they are used only after the
   removal of the original tool.
 
+# Stages
+
+The `stages` commands manage the stages (for example the stage3 tarballs) available
+on S3 or on local directories: they remove the old versions and generate the JSON
+catalog of the website (`site/static/meta/stage3.json` of macaroni-site). They are
+used by the build of the stage3 after the upload of the tarballs.
+
+The specfile defines the pattern of the files, the retention, the targets and the
+catalog (see the example `contrib/stages/stage3-terragon.yml`):
+
+```yaml
+stages:
+  pattern: '^stage3-(?P<arch>[^-]+-[^-]+)-(?P<subarch>.+?)-(?P<release>mark(?:-[0-9]+)?|next)\+(?P<flavor>[^+]+)(?:\+(?P<branch>.+))?-(?P<date>\d{4}-\d{2}-\d{2})\.tar\.xz$'
+  group_by: [release, flavor, branch, arch, subarch]
+  companions: [".md5", ".sha256", ".asc"]
+
+retention:
+  keep: 3
+  min_age: 1h
+  rules:
+    - match: { branch: mark-experimental }
+      keep: 1
+
+targets:
+  - name: cdn
+    type: s3
+    prefix: terragon/
+  - name: local
+    type: dir
+    path: /srv/stages/terragon
+
+catalog:
+  targets: [cdn]
+  base_url: https://<public-url>/mark-stages-terragon
+  keep: 1
+  exclude:
+    - { release: next }
+```
+
+* The fields of a stage are read from the **name of the file** with the named groups
+  of `pattern` (the group `date`, `YYYY-MM-DD`, is mandatory): the files could be in
+  directories with the date or directly under the prefix/path of the target.
+  The example allows `-` and `+` in the subarch and recognizes `mark`, numbered
+  releases such as `mark-31`, and `next` as release names.
+* The files are listed recursively (`recursive: false` lists only the first level).
+  A missing directory or an empty prefix is not an error.
+* The stages with the same values of `group_by` are versions of the same stage,
+  sorted by date. For every group the latest `keep` versions are kept (or the value
+  of the first rule of `rules` matched) and the others are removed with their
+  `companions` (`<file><suffix>`, for example `.md5`). With a local directory the
+  empty parent directories are removed too.
+* The files more recent than `min_age` (default `1h`) and the files not recognized
+  by the pattern are never removed. A stage with the same name of a more recent
+  stage in another directory is a duplicate and it's removed.
+* The S3 credentials are read from the flags `--minio-*` or from the environment
+  variables `MINIO_URL`, `MINIO_BUCKET`, `MINIO_ID`, `MINIO_SECRET`, `MINIO_REGION`.
+  The bucket could be defined also in the target.
+
+```
+$> mark-devkit stages prune --specfile stage3-terragon.yml --dry-run  # show the files to remove
+$> mark-devkit stages prune --specfile stage3-terragon.yml            # remove the old versions
+$> mark-devkit stages prune --specfile stage3-terragon.yml --target local -q
+$> mark-devkit stages catalog --specfile stage3-terragon.yml --to site/static/meta/stage3.json
+```
+
+List the target names to include in a single catalog under `catalog.targets`,
+for example `targets: [cdn, archives]` when both targets are defined.
+Existing specs can still use `catalog.target` for one target.
+The catalog contains the latest `catalog.keep` versions of each included group
+in each target. All targets share `catalog.base_url`. The URL uses the full
+object key for S3, or the path relative to the target directory for `dir`.
+The catalog entries include `filename`, `url` (`<base_url>/<key>`), `date`, `arch`,
+`subarch`, `release` (`<branch>` or `<release>`), `labels`, `size` and, if the
+companion is available, `md5_url` (`.md5`) and `checksum_url` (`.sha256`). The file is
+written only if the content is changed.
+`labels` lists the `+`-separated segments between the filename's `release` and
+`date` groups. For example, `mark+terragon+mark-xl-2026-11-28` yields
+`["terragon", "mark-xl"]`. Entries without labels use an empty array.
+
 # Autogen
 
 The `autogen` command is used by M.A.R.K. workflow to autogen new ebuilds in a similar way at
