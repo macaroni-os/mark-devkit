@@ -1015,31 +1015,296 @@ the metadata of the target kit.
 
 ## Generators
 
-The generator availables at the moment are:
+| Generator | Source |
+|---|---|
+| [`builtin-github`](#builtin-github) | GitHub releases and tags |
+| [`builtin-forgejo`](#builtin-forgejo) | Forgejo and Gitea releases and tags |
+| [`builtin-gitlab`](#builtin-gitlab) | GitLab releases and tags |
+| [`builtin-dirlisting`](#builtin-dirlisting) | Download links in an HTML index |
+| [`builtin-noop`](#builtin-noop) | Versions and downloads specified in YAML |
+| [`builtin-pypi`](#builtin-pypi) | PyPI releases and package metadata |
+| [`builtin-json`](#builtin-json) | A JSON endpoint queried with JSONPath |
+| [`builtin-rss`](#builtin-rss) | RSS, Atom, and SourceForge RDF feeds |
+| [`custom`](#custom) | An executable that reads and writes YAML |
 
-* `builtin-github`: This generator permits to use GitHub API to retrieve tags or releases
-  available for a specific repository and get the last and/or a specific version.
+### `builtin-github`
 
-* `builtin-forgejo`: This generator permits to use Forgejo/Gitea API to retrieve tags or
-   releases available to a specific host and a specific repository. The host used
-   is configured through the `generator_opts["host"]` tag.
+Set `github.user` to the repository owner and `github.repo` to the repository
+name. Each defaults to the package name when omitted. Set `github.query` to
+`releases` (the default) or `tags`. The optional `github.match` regular
+expression filters the results. Release queries skip drafts and prereleases
+by default. Set `github.experimental: true` to include them, or
+`github.ignore_tags: true` to process releases without looking up their tags.
 
-* `builtin-gitlab`: This generator permits to use Gitlab API to retrieve tags or
-   releases available to a specific host and a specific repository. The host used
-   is configured through the `generator_opts["host"]` tag.
+The generator normally uses a source archive. For a release attachment, use
+an asset with a `matcher` for the upstream filename and a `name` for the
+local distfile. An asset with an explicit `url` also works with a tag query.
 
-* `builtin-dirlisting`: this generator permits to using HTML indexes page and retrieve
-  tarballs available for a specific package.
+```yaml
+mark-devkit:
+  generator: builtin-github
+  defaults:
+    category: dev-util
+    github:
+      user: macaroni-os
+      repo: mark-devkit
+      query: releases
+  packages:
+    - mark-devkit-bin:
+        assets:
+          - name: 'mark-devkit-v{{ .Values.version }}-linux-amd64'
+            matcher: '^mark-devkit-.*-linux-amd64$'
+            use: amd64
+```
 
-* `builtin-noop`: this generator permits to define static versions and/or snapshot.
+See the [GitHub example spec](contrib/autogen/github_example.yml) for multiple architectures.
 
-* `builtin-pypi`: this generator permits to use Pypi JSON API to retrieve releases
+### `builtin-forgejo`
 
-* `builtin-json`: this generator permits to parse JSON remote content and retrieve
-                  the list of versions availables using JSONPath syntax.
+Set `generator_opts.host` to the base URL of the Forgejo or Gitea instance.
+The `forgejo` block takes `user`, `repo`, `query` (`releases` by default, or
+`tags`), and an optional `match` regular expression. The owner and repository
+each default to the package name. Release queries support `experimental`
+and `ignore_tags`. An asset `matcher` selects a release attachment by name.
 
-* `custom`: this generator permits to call external script (Bash, Python, etc.) and
-            generate ebuild and Manifest.
+```yaml
+calamares:
+  generator: builtin-forgejo
+  generator_opts:
+    host: https://codeberg.org
+  defaults:
+    category: app-admin
+    forgejo:
+      user: Calamares
+      query: releases
+  packages:
+    - calamares:
+        transform:
+          - kind: string
+            match: 'Calamares '
+            replace: ''
+```
+
+See the [Forgejo example spec](contrib/autogen/forgejo_example.yml).
+
+### `builtin-gitlab`
+
+Set `generator_opts.host` to the base URL of the GitLab instance. The
+generator constructs the API path with `generator_opts.api_version`, which
+defaults to `"4"`. In the `gitlab` block, `user` is the project namespace
+and `repo` is the project name. Each defaults to the package name. The
+default `query` is `releases`. Use `tags` for a tag query or `match` to filter
+results with a regular expression. An asset `matcher` selects a named release
+link that provides a direct download URL.
+
+```yaml
+gnome:
+  generator: builtin-gitlab
+  generator_opts:
+    host: https://gitlab.gnome.org
+  defaults:
+    category: dev-util
+    gitlab:
+      user: GNOME
+      query: releases
+  packages:
+    - calls: {}
+```
+
+See the [GitLab example spec](contrib/autogen/gitlab_example.yml).
+
+### `builtin-dirlisting`
+
+Set `dir.url` to an HTTP or HTTPS index and `dir.matcher` to a Go regular
+expression for the link's `href`. The optional `dir.exclude` is another
+regular expression applied to the same value. The generator passes the
+basename of each matching link to version selection, so use `transform`
+to extract a version from filenames. It uses the selected link as the
+download when no explicit `assets` are defined. Set `dir.ignore_artefacts` to
+`true` to skip that automatic artifact.
+
+```yaml
+xorg:
+  generator: builtin-dirlisting
+  defaults:
+    category: x11-libs
+    dir:
+      url: https://www.x.org/releases/individual/lib/
+  packages:
+    - libX11:
+        dir:
+          matcher: 'libX11-[0-9]+(?:\.[0-9]+)+\.tar\.xz$'
+        transform:
+          - kind: string
+            match: 'libX11-'
+            replace: ''
+          - kind: string
+            match: '.tar.xz'
+            replace: ''
+```
+
+See the [X.Org directory listing example](contrib/autogen/dirlisting_example2.yml).
+
+### `builtin-noop`
+
+Supply candidate versions in `vars.versions` as a list of strings. The
+generator performs no upstream version lookup, which makes it suitable
+for pinned releases and snapshots. Define downloads with `assets` using
+a full `url` or a `prefix` plus `name`. Download URLs and names can use the
+selected version and custom variables in templates.
+
+```yaml
+xorg:
+  generator: builtin-noop
+  defaults:
+    category: x11-libs
+  packages:
+    - libX11:
+        vars:
+          versions: ["1.8.1"]
+        assets:
+          - name: 'libX11-{{ .Values.version }}.tar.xz'
+            prefix: https://www.x.org/releases/individual/lib/
+```
+
+See the [static version and snapshot examples](contrib/autogen/noop_example.yml).
+
+### `builtin-pypi`
+
+The PyPI JSON API supplies versions, metadata, and downloadable files.
+The project name defaults to the package name. Override it with
+`pypi_name` when the names differ. By default, the generator takes the first
+source distribution (`sdist`) of the selected release and uses its digests.
+Use `assets` with `matcher` and `name` to select another file, such as a wheel.
+
+`python_compat` supplies the Python compatibility used for version discovery
+and for the template. A nonempty `python_requires_ignore` skips the
+`Requires-Python` filter. Use `pydeps` and `pydeps_ignore` to customize the
+generated dependencies.
+
+```yaml
+python-modules:
+  generator: builtin-pypi
+  defaults:
+    category: dev-python
+  packages:
+    - propcache:
+        python_compat: 'python3+'
+        pydeps:
+          'py:all:tool':
+            - setuptools
+```
+
+See the [PyPI example spec](contrib/autogen/pypi_example.yml) for dependency
+overrides and a template.
+
+### `builtin-json`
+
+Set `json.url` to the endpoint and `json.version_filter` to a JSONPath that
+returns version strings or an object whose keys are versions. `json.method`
+defaults to `GET`, `json.params` supplies query parameters, and `json.exclude`
+filters versions with a regular expression.
+
+`json.src_uri_filter` is an optional JSONPath rendered with the selected
+version. The first matching string becomes the download URL. Use
+`json.map_filter_vars` to expose the first JSONPath result for each named
+template variable. Explicit `assets` can also define downloads.
+
+This example expects a response with a `releases` array of objects containing
+`version` and `url`.
+
+```yaml
+example-tool:
+  generator: builtin-json
+  defaults:
+    category: net-misc
+  packages:
+    - example-tool:
+        json:
+          url: https://api.example.org/releases
+          params:
+            channel: stable
+          version_filter: '$.releases[*].version'
+          src_uri_filter: '$.releases[?(@.version == "{{ .Values.original_version }}")].url'
+```
+
+See the [JSON example spec](contrib/autogen/json_example.yml) for version filtering.
+
+### `builtin-rss`
+
+`builtin-rss` reads RSS 2.0, Atom, and SourceForge RDF feeds. It extracts
+versions from entry titles and uses the associated download URLs as source
+artifacts. Entries from all reachable feeds are combined, and duplicate
+download URLs are removed for each version.
+
+```yaml
+example-tool:
+  generator: builtin-rss
+  defaults:
+    category: net-misc
+  packages:
+    - example-tool:
+        rss:
+          url: 'https://sourceforge.net/projects/example-tool/rss?path=/releases'
+          mirrors:
+            - https://mirror.example.org/example-tool/releases.xml
+          matcher: 'example-tool-(?P<version>\d+(?:\.\d+)+)\.tar\.(?:xz|gz)$'
+```
+
+| `rss` field | Description |
+|---|---|
+| `url` | Required primary feed URL. Include any query parameters needed to select the release directory. |
+| `matcher` | Required Go regular expression matched against the full entry title. The first capture group supplies the upstream version. |
+| `mirrors` | Optional list of additional feed URLs. The generator attempts each of them even when the primary feed succeeds. |
+| `artifact_pattern` | Go regular expression matched against the basename of the title. The default accepts `.tar.xz`, `.tar.gz`, `.tar.bz2`, and `.tar.zst`, ignoring case. A custom pattern replaces that default. |
+| `exclude`, `exclude_patterns` | Lists of Go regular expressions matched against the full entry title, including any path. The lists are combined. A nonempty combined list replaces the built-in exclusions. |
+| `enable_default_excludes` | Defaults to `true`. Set it to `false` to skip the built-in exclusions for names such as Windows or Linux binaries, snapshots, release candidates, and signatures. Explicit exclusions still apply. |
+| `ignore_artefacts` | Set to `true` to skip automatic artifact generation. Explicit package-level `assets` are still processed. |
+
+`rss.url`, `rss.matcher`, and the URLs in `rss.mirrors` support templates with
+package `vars` and `pn`. Use the shared `transform`, `exclude`, and `selector`
+options for version policy. To pin an upstream version, set `vars.version` to
+the exact captured value.
+
+By default, all matching artifacts for the selected version are used. With
+explicit `assets`, use `matcher` to select the first matching feed artifact by
+filename, `name` alone to select an exact filename, or `url` or `prefix` plus
+`name` to specify a download directly. A static package can omit `rss` by
+providing explicit download assets and a fixed `vars.version`.
+
+See the [RSS example spec](contrib/autogen/rss_example.yml) for package-level
+filters and shared version rules.
+
+### `custom`
+
+Set `generator_opts.script` to an executable. Relative script paths are
+resolved against the directory containing the spec. The executable receives
+three arguments: the mode, the path to the input YAML, and the path where it
+must write the output YAML.
+
+In `process` mode, the input contains the package `name`, `atom`, and `vars`.
+Return candidate versions in `vars.versions` as a list of strings. The
+generator also accepts `artefacts` with `name` and `url` in the output.
+After version selection, `set-version` receives the chosen version in
+`vars.version` and can supply version-specific values and downloads. Set
+`generator_opts.enable_set_version` to `"false"` when the script only needs
+to implement `process`.
+
+```yaml
+xorg:
+  generator: custom
+  generator_opts:
+    script: ./custom_example.sh
+    enable_set_version: "false"
+  defaults:
+    category: x11-libs
+  packages:
+    - libX11: {}
+```
+
+The [custom example spec](contrib/autogen/custom_example.yml) includes both
+modes, with a [process-only script](contrib/autogen/custom_example.sh) and a
+[two-phase script](contrib/autogen/custom_example2.sh).
 
 ## Extensions
 
