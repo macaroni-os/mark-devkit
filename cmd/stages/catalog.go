@@ -8,6 +8,7 @@ package cmdstages
 import (
 	"fmt"
 
+	cmdcommon "github.com/macaroni-os/mark-devkit/cmd/common"
 	"github.com/macaroni-os/mark-devkit/pkg/logger"
 	specs "github.com/macaroni-os/mark-devkit/pkg/specs"
 	"github.com/macaroni-os/mark-devkit/pkg/stages"
@@ -80,7 +81,7 @@ $> mark-devkit stages catalog --specfile stage3-terragon.yml --to site/static/me
 	flags.String("specfile", "", "The specfile of the stages.")
 	flags.String("to", "", "The JSON file to write (default the catalog file option).")
 	flags.Bool("stdout", false, "Print the catalog to stdout.")
-	addMinioFlags(cmd)
+	cmdcommon.AddMinioFlags(cmd, false)
 
 	return cmd
 }

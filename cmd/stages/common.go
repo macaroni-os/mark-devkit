@@ -7,50 +7,15 @@ package cmdstages
 
 import (
 	"fmt"
-	"os"
 	"time"
 
+	cmdcommon "github.com/macaroni-os/mark-devkit/cmd/common"
 	"github.com/macaroni-os/mark-devkit/pkg/logger"
 	specs "github.com/macaroni-os/mark-devkit/pkg/specs"
 	"github.com/macaroni-os/mark-devkit/pkg/stages"
 
 	"github.com/spf13/cobra"
 )
-
-func addMinioFlags(cmd *cobra.Command) {
-	flags := cmd.Flags()
-	flags.String("minio-bucket", "",
-		"Set minio bucket to use or set env MINIO_BUCKET.")
-	flags.String("minio-endpoint", "",
-		"Set minio endpoint to use or set env MINIO_URL.")
-	flags.String("minio-keyid", "",
-		"Set minio Access Key to use or set env MINIO_ID.")
-	flags.String("minio-secret", "",
-		"Set minio Access Key to use or set env MINIO_SECRET.")
-	flags.String("minio-region", "", "Optionally define the minio region.")
-}
-
-// getMinioOpts returns the minio options from the flags or
-// from the environment variables.
-func getMinioOpts(cmd *cobra.Command) map[string]string {
-	ans := map[string]string{}
-	for flag, env := range map[string]string{
-		"minio-bucket":   "MINIO_BUCKET",
-		"minio-endpoint": "MINIO_URL",
-		"minio-keyid":    "MINIO_ID",
-		"minio-secret":   "MINIO_SECRET",
-		"minio-region":   "MINIO_REGION",
-	} {
-		v, _ := cmd.Flags().GetString(flag)
-		if v == "" {
-			v = os.Getenv(env)
-		}
-		if v != "" {
-			ans[flag] = v
-		}
-	}
-	return ans
-}
 
 func loadSpec(cmd *cobra.Command) *specs.StagesSpec {
 	log := logger.GetDefaultLogger()
@@ -74,7 +39,7 @@ func analyzeTarget(cmd *cobra.Command, spec *specs.StagesSpec,
 	t *specs.StagesTarget) (stages.Storage, *stages.Analysis, error) {
 	log := logger.GetDefaultLogger()
 
-	st, err := stages.NewStorage(t, getMinioOpts(cmd))
+	st, err := stages.NewStorage(t, cmdcommon.GetMinioOpts(cmd))
 	if err != nil {
 		return nil, nil, fmt.Errorf("target %s: %s", t.Name, err.Error())
 	}

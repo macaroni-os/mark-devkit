@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 
+	cmdcommon "github.com/macaroni-os/mark-devkit/cmd/common"
 	"github.com/macaroni-os/mark-devkit/pkg/autogen"
 	"github.com/macaroni-os/mark-devkit/pkg/logger"
 	specs "github.com/macaroni-os/mark-devkit/pkg/specs"
@@ -61,47 +62,9 @@ func autogenCmdCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 			atoms, _ := cmd.Flags().GetStringArray("pkg")
 			stopOnError, _ := cmd.Flags().GetBool("stop-on-error")
 
-			minioBucket, _ := cmd.Flags().GetString("minio-bucket")
-			minioAccessId, _ := cmd.Flags().GetString("minio-keyid")
-			minioSecret, _ := cmd.Flags().GetString("minio-secret")
-			minioEndpoint, _ := cmd.Flags().GetString("minio-endpoint")
-			minioRegion, _ := cmd.Flags().GetString("minio-region")
-			minioPrefix, _ := cmd.Flags().GetString("minio-prefix")
-
 			backendOpts := make(map[string]string, 0)
-
 			if backend == "s3" {
-				if minioEndpoint != "" {
-					backendOpts["minio-endpoint"] = minioEndpoint
-				} else {
-					backendOpts["minio-endpoint"] = os.Getenv("MINIO_URL")
-				}
-
-				if minioBucket != "" {
-					backendOpts["minio-bucket"] = minioBucket
-				} else {
-					backendOpts["minio-bucket"] = os.Getenv("MINIO_BUCKET")
-				}
-
-				if minioAccessId != "" {
-					backendOpts["minio-keyid"] = minioAccessId
-				} else {
-					backendOpts["minio-keyid"] = os.Getenv("MINIO_ID")
-				}
-
-				if minioSecret != "" {
-					backendOpts["minio-secret"] = minioSecret
-				} else {
-					backendOpts["minio-secret"] = os.Getenv("MINIO_SECRET")
-				}
-
-				backendOpts["minio-region"] = minioRegion
-
-				if minioPrefix != "" {
-					backendOpts["minio-prefix"] = minioPrefix
-				} else if os.Getenv("MINIO_PREFIX") != "" {
-					backendOpts["minio-prefix"] = os.Getenv("MINIO_PREFIX")
-				}
+				backendOpts = cmdcommon.GetMinioOpts(cmd)
 			}
 
 			notifyDiscordUrl, _ := cmd.Flags().GetString("notify-discord-url")
@@ -198,17 +161,7 @@ func autogenCmdCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 
 	// Sync S3 / Minio backend flags
 	flags.String("backend", "dir", "Set the fetcher backend to use: dir|s3.")
-	flags.String("minio-bucket", "",
-		"Set minio bucket to use or set env MINIO_BUCKET.")
-	flags.String("minio-endpoint", "",
-		"Set minio endpoint to use or set env MINIO_URL.")
-	flags.String("minio-keyid", "",
-		"Set minio Access Key to use or set env MINIO_ID.")
-	flags.String("minio-secret", "",
-		"Set minio Access Key to use or set env MINIO_SECRET.")
-	flags.String("minio-region", "", "Optionally define the minio region.")
-	flags.String("minio-prefix", "",
-		"Set the prefix path to use or set env MINIO_PREFIX. Note: The path is without initial /.")
+	cmdcommon.AddMinioFlags(cmd, true)
 	flags.StringArray("pkg", []string{}, "Elaborate only specified packages.")
 
 	// Discord notify url

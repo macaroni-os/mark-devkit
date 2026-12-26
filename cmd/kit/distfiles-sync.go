@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 
+	cmdcommon "github.com/macaroni-os/mark-devkit/cmd/common"
 	"github.com/macaroni-os/mark-devkit/pkg/kit"
 	"github.com/macaroni-os/mark-devkit/pkg/logger"
 	specs "github.com/macaroni-os/mark-devkit/pkg/specs"
@@ -81,13 +82,6 @@ func KitDistfilesSyncCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 			checkOnlySize, _ := cmd.Flags().GetBool("check-only-size")
 			atoms, _ := cmd.Flags().GetStringArray("pkg")
 
-			minioBucket, _ := cmd.Flags().GetString("minio-bucket")
-			minioAccessId, _ := cmd.Flags().GetString("minio-keyid")
-			minioSecret, _ := cmd.Flags().GetString("minio-secret")
-			minioEndpoint, _ := cmd.Flags().GetString("minio-endpoint")
-			minioRegion, _ := cmd.Flags().GetString("minio-region")
-			minioPrefix, _ := cmd.Flags().GetString("minio-prefix")
-
 			if showSummary {
 				config.GetLogging().Level = "error"
 			}
@@ -97,39 +91,8 @@ func KitDistfilesSyncCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 			)
 
 			backendOpts := make(map[string]string, 0)
-
 			if backend == "s3" {
-				if minioEndpoint != "" {
-					backendOpts["minio-endpoint"] = minioEndpoint
-				} else {
-					backendOpts["minio-endpoint"] = os.Getenv("MINIO_URL")
-				}
-
-				if minioBucket != "" {
-					backendOpts["minio-bucket"] = minioBucket
-				} else {
-					backendOpts["minio-bucket"] = os.Getenv("MINIO_BUCKET")
-				}
-
-				if minioAccessId != "" {
-					backendOpts["minio-keyid"] = minioAccessId
-				} else {
-					backendOpts["minio-keyid"] = os.Getenv("MINIO_ID")
-				}
-
-				if minioSecret != "" {
-					backendOpts["minio-secret"] = minioSecret
-				} else {
-					backendOpts["minio-secret"] = os.Getenv("MINIO_SECRET")
-				}
-
-				backendOpts["minio-region"] = minioRegion
-
-				if minioPrefix != "" {
-					backendOpts["minio-prefix"] = minioPrefix
-				} else if os.Getenv("MINIO_PREFIX") != "" {
-					backendOpts["minio-prefix"] = os.Getenv("MINIO_PREFIX")
-				}
+				backendOpts = cmdcommon.GetMinioOpts(cmd)
 			}
 
 			fetchOpts := kit.NewFetchOpts()
@@ -209,17 +172,7 @@ func KitDistfilesSyncCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 		"Just compare file size without MD5 checksum.")
 
 	// Fetcher S3 / Minio backend flags
-	flags.String("minio-bucket", "",
-		"Set minio bucket to use or set env MINIO_BUCKET.")
-	flags.String("minio-endpoint", "",
-		"Set minio endpoint to use or set env MINIO_URL.")
-	flags.String("minio-keyid", "",
-		"Set minio Access Key to use or set env MINIO_ID.")
-	flags.String("minio-secret", "",
-		"Set minio Access Key to use or set env MINIO_SECRET.")
-	flags.String("minio-region", "", "Optionally define the minio region.")
-	flags.String("minio-prefix", "",
-		"Set the prefix path to use or set env MINIO_PREFIX. Note: The path is without initial /.")
+	cmdcommon.AddMinioFlags(cmd, true)
 
 	return cmd
 }

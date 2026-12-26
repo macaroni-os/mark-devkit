@@ -8,9 +8,9 @@ package cmdstages
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
+	cmdcommon "github.com/macaroni-os/mark-devkit/cmd/common"
 	"github.com/macaroni-os/mark-devkit/pkg/logger"
 	specs "github.com/macaroni-os/mark-devkit/pkg/specs"
 	"github.com/macaroni-os/mark-devkit/pkg/stages"
@@ -65,7 +65,7 @@ $> mark-devkit stages prune --specfile stage3-terragon.yml --target local
 		"Prune only the target in input (default all targets).")
 	flags.Bool("dry-run", false, "Show the files that will be removed without removing them.")
 	flags.BoolP("quiet", "q", false, "Show only the files to remove and the summary.")
-	addMinioFlags(cmd)
+	cmdcommon.AddMinioFlags(cmd, false)
 
 	return cmd
 }
@@ -86,6 +86,9 @@ func pruneTarget(cmd *cobra.Command, spec *specs.StagesSpec, t *specs.StagesTarg
 	}
 
 	log.InfoC(a.Bold(fmt.Sprintf(":package:[%s] %s", t.Name, st.Description())))
+
+	// The table of the stages is printed on stdout, the messages
+	// with the logger.
 
 	toRemove := 0
 	size := int64(0)
@@ -110,8 +113,10 @@ func pruneTarget(cmd *cobra.Command, spec *specs.StagesSpec, t *specs.StagesTarg
 		if len(lines) == 0 {
 			continue
 		}
-		fmt.Printf("  %s %s\n", a.Cyan(gp.Group.Key), fmt.Sprintf("(keep %d)", gp.Keep))
-		fmt.Println(strings.Join(lines, "\n"))
+		fmt.Printf("  %s (keep %d)\n", a.Cyan(gp.Group.Key), gp.Keep)
+		for _, line := range lines {
+			fmt.Println(line)
+		}
 	}
 
 	if len(analysis.Ignored) > 0 && !quiet {
