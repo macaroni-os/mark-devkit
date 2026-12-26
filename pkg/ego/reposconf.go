@@ -9,9 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	"github.com/macaroni-os/mark-devkit/pkg/helpers"
+	"github.com/macaroni-os/mark-devkit/pkg/specs"
 )
 
 const (
@@ -30,11 +30,11 @@ priority = %d
 
 // RemoveKitReposConf removes the generated Portage entry for a kit.
 func (e *Ego) RemoveKitReposConf(name string) error {
-	if !filepath.IsLocal(name) || filepath.Base(name) != name || name == "." {
+	if !specs.IsValidKitName(name) {
 		return fmt.Errorf("invalid kit name %q", name)
 	}
 	file := filepath.Join(e.Config.GetReposConfPath(), egoReposConfPrefix+name)
-	if err := syscall.Unlink(file); err != nil && !os.IsNotExist(err) {
+	if err := os.Remove(file); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("unable to remove %s: %w", file, err)
 	}
 	return nil
