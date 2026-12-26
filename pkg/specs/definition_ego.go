@@ -68,7 +68,7 @@ type EgoConfig struct {
 	// List of custom kits not available in the meta-repo. If the depth
 	// of the kit is not defined it is used the kits_depth option.
 	ExtraKits []*ReposcanKit `yaml:"extra_kits,omitempty" json:"extra_kits,omitempty"`
-	// Directories with individual extra kit definitions (*.yml).
+	// Directories with individual extra kit definitions (*.yml, *.yaml).
 	ExtraKitsDirs []string `yaml:"extra_kits_dirs,omitempty" json:"extra_kits_dirs,omitempty"`
 	// List of the repositories with the kits exposed by a community
 	// (kits.json file) that could be added in the extra_kits option.

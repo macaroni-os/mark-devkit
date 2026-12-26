@@ -122,10 +122,18 @@ func (c *EgoConfig) loadExtraKitsDirs() error {
 			return err
 		}
 		for _, entry := range entries {
-			if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".yml") {
+			if !strings.HasSuffix(entry.Name(), ".yml") && !strings.HasSuffix(entry.Name(), ".yaml") {
 				continue
 			}
 			file := filepath.Join(dir, entry.Name())
+			// Follow the symlinks: they are common in the .d directories.
+			info, err := os.Stat(file)
+			if err != nil {
+				return err
+			}
+			if !info.Mode().IsRegular() {
+				continue
+			}
 			data, err := os.ReadFile(file)
 			if err != nil {
 				return err
@@ -134,7 +142,7 @@ func (c *EgoConfig) loadExtraKitsDirs() error {
 			if err := yaml.Unmarshal(data, &kit); err != nil {
 				return fmt.Errorf("error on parse file %s: %w", file, err)
 			}
-			if !filepath.IsLocal(kit.Name) || filepath.Base(kit.Name) != kit.Name || kit.Name == "." {
+			if !IsValidKitName(kit.Name) {
 				return fmt.Errorf("%s: invalid extra kit name %q", file, kit.Name)
 			}
 			if kit.Url == "" {
@@ -536,6 +544,12 @@ func (c *EgoConfig) DisableKitProfile(p string) {
 
 // JoinRootPath joins the root path with the path ignoring
 // the leading "/" of the second component.
+// IsValidKitName returns true if the name of the kit can be used
+// as a file name (no path separators or relative paths).
+func IsValidKitName(name string) bool {
+	return filepath.IsLocal(name) && filepath.Base(name) == name && name != "."
+}
+
 func JoinRootPath(root, p string) string {
 	if root == "" || root == "/" {
 		return filepath.Clean(p)

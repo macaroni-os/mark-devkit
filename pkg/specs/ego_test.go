@@ -180,6 +180,25 @@ extra_kits:
 			_, err = LoadEgoConfig(file, root)
 			Expect(err).To(MatchError(And(ContainSubstring(fragment), ContainSubstring(file))))
 		})
+
+		It("loads .yaml files and follows the symlinks", func() {
+			root := GinkgoT().TempDir()
+			dir := JoinRootPath(root, EGO_DEFAULT_EXTRA_KITS_DIR)
+			Expect(os.MkdirAll(dir, 0755)).To(Succeed())
+			Expect(os.WriteFile(filepath.Join(dir, "yaml.yaml"),
+				[]byte("name: yaml-kit\nurl: https://example.org/yaml.git\n"), 0644)).To(Succeed())
+			target := filepath.Join(root, "linked.yml")
+			Expect(os.WriteFile(target,
+				[]byte("name: linked-kit\nurl: https://example.org/linked.git\n"), 0644)).To(Succeed())
+			Expect(os.Symlink(target, filepath.Join(dir, "linked.yml"))).To(Succeed())
+			Expect(os.Mkdir(filepath.Join(dir, "subdir.yml"), 0755)).To(Succeed())
+
+			c, err := LoadEgoConfig("", root)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(c.GetExtraKit("yaml-kit")).NotTo(BeNil())
+			Expect(c.GetExtraKit("linked-kit")).NotTo(BeNil())
+			Expect(c.GetExtraKits()).To(HaveLen(2))
+		})
 	})
 
 	Context("Local meta", func() {
