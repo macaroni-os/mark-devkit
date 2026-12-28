@@ -37,7 +37,8 @@ type Job struct {
 	Options map[string]interface{} `yaml:"options,omitempty" json:"options,omitempty"`
 	Envs    []*EnvVar              `yaml:"environments,omitempty" json:"environments,omitempty"`
 
-	ChrootBinds []Bind `yaml:"chroot_binds,omitempty" json:"chroot_binds,omitempty"`
+	ChrootBinds []Bind     `yaml:"chroot_binds,omitempty" json:"chroot_binds,omitempty"`
+	ChrootBox   *ChrootBox `yaml:"chroot_box,omitempty" json:"chroot_box,omitempty"`
 
 	WorkspaceDir string   `yaml:"workspacedir,omitempty" json:"workspacedir,omitempty"`
 	HooksBasedir string   `yaml:"hooks_basedir,omitempty" json:"hooks_basedir,omitempty"`

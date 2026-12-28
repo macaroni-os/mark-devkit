@@ -62,9 +62,9 @@ func (o *FchrootOpts) GetFlags(binds map[string]string) []string {
 		ans = append(ans, "--nobind")
 	}
 
-	for k, v := range binds {
+	for _, target := range sortedTargets(binds) {
 		ans = append(ans,
-			fmt.Sprintf("--bind=%s:%s", k, v))
+			fmt.Sprintf("--bind=%s:%s", binds[target], target))
 	}
 
 	return ans

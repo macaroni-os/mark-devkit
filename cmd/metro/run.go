@@ -7,6 +7,7 @@ package cmdmetro
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/macaroni-os/mark-devkit/pkg/executor"
 	"github.com/macaroni-os/mark-devkit/pkg/logger"
@@ -43,6 +44,8 @@ func RunJobCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 			cleanup, _ := cmd.Flags().GetBool("cleanup")
 			cpu, _ := cmd.Flags().GetString("cpu")
 			fchrootDebug, _ := cmd.Flags().GetBool("fchroot-debug")
+			chrootBackend, _ := cmd.Flags().GetString("chroot-backend")
+			boxConfig, _ := cmd.Flags().GetString("box-config")
 			quiet, _ := cmd.Flags().GetBool("quiet")
 			skipSourcePhase, _ := cmd.Flags().GetBool("skip-source-phase")
 			skipPackerPhase, _ := cmd.Flags().GetBool("skip-packer-phase")
@@ -86,7 +89,11 @@ func RunJobCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 				SkipSource:    skipSourcePhase,
 				SkipPacker:    skipPackerPhase,
 				SkipHooks:     skipHooksPhase,
-				Opts:          fopts,
+				Chroot: &executor.ChrootOpts{
+					Backend:   chrootBackend,
+					BoxConfig: boxConfig,
+					Fchroot:   fopts,
+				},
 			}
 
 			err = m.RunJob(jrender, ropts)
@@ -108,6 +115,13 @@ func RunJobCommand(config *specs.MarkDevkitConfig) *cobra.Command {
 	flags.Bool("skip-hooks-phase", false,
 		"Skip hooks executions. For development only.")
 	flags.Bool("fchroot-debug", false, "Enable debug on fchroot.")
+	flags.String("chroot-backend", "",
+		"Backend used to run the chroot hooks: "+
+			strings.Join(executor.ChrootBackends, "|")+
+			". Override chroot_box.backend of the job. If both are empty fchroot is used.")
+	flags.String("box-config", "",
+		"Anise configuration file with the box options (native and buildah backends). "+
+			"Override the options of chroot_box of the job.")
 	flags.Bool("quiet", false, "Avoid to see the hooks command output.")
 	flags.StringArray("option", []string{},
 		"Add runtime options for the job.")

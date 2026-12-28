@@ -24,7 +24,7 @@ type RunOpts struct {
 	SkipPacker    bool
 	SkipHooks     bool
 	Quiet         bool
-	Opts          *executor.FchrootOpts
+	Chroot        *executor.ChrootOpts
 }
 
 func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
@@ -38,6 +38,23 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 		":magnifying_glass_tilted_left:Validating specs..."))
 
 	err = job.Validate()
+	if err != nil {
+		return err
+	}
+
+	// Prepare chroot executor
+	// NOTE: Done before touching the rootfs to validate the options.
+	chrootOpts := executor.ChrootOpts{}
+	if opts.Chroot != nil {
+		chrootOpts = *opts.Chroot
+	}
+	chrootOpts.Quiet = opts.Quiet
+	cleanupBox, err := chrootOpts.ApplyJobBox(job.ChrootBox)
+	if err != nil {
+		return err
+	}
+	defer cleanupBox()
+	chrootExecutor, err := executor.NewChrootExecutor(m.Config, &chrootOpts)
 	if err != nil {
 		return err
 	}
@@ -83,12 +100,8 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 
 	// Prepare Host executor
 	hostExecutor := executor.NewHostExecutor(m.Config)
-	// Prepare fchroot executor
-	fchrootExecutor := executor.NewFchrootExecutor(m.Config,
-		opts.Opts)
 	if opts.Quiet {
 		hostExecutor.Quiet = true
-		fchrootExecutor.Quiet = true
 	}
 
 	// Prepare Stdout, Stderr writer
@@ -164,7 +177,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 
 			for _, hook := range *preSourcerHooks {
 				err = m.runHook(job, hook, rootfsdir,
-					hostExecutor, fchrootExecutor,
+					hostExecutor, chrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
 				)
@@ -206,7 +219,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 
 			for _, hook := range *preChrootHooks {
 				err = m.runHook(job, hook, rootfsdir,
-					hostExecutor, fchrootExecutor,
+					hostExecutor, chrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
 				)
@@ -228,7 +241,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 					h.Type == specs.HookOuterChroot {
 
 					err = m.runHook(job, &h, rootfsdir,
-						hostExecutor, fchrootExecutor,
+						hostExecutor, chrootExecutor,
 						stdOutWriter, stdErrWriter,
 						&envMap,
 					)
@@ -248,7 +261,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 		if len(*postChrootHooks) > 0 {
 			for _, hook := range *postChrootHooks {
 				err = m.runHook(job, hook, rootfsdir,
-					hostExecutor, fchrootExecutor,
+					hostExecutor, chrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
 				)
@@ -267,7 +280,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 			hooks := job.GetCreateISOHooks()
 			for _, hook := range *hooks {
 				err = m.runHook(job, hook, rootfsdir,
-					hostExecutor, fchrootExecutor,
+					hostExecutor, chrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
 				)
@@ -300,7 +313,7 @@ func (m *Metro) RunJob(job *specs.JobRendered, opts *RunOpts) error {
 
 			for _, hook := range *postOutputHooks {
 				err = m.runHook(job, hook, rootfsdir,
-					hostExecutor, fchrootExecutor,
+					hostExecutor, chrootExecutor,
 					stdOutWriter, stdErrWriter,
 					&envMap,
 				)
@@ -368,7 +381,7 @@ func (m *Metro) runOnFailHooks(job *specs.JobRendered,
 func (m *Metro) runHook(job *specs.JobRendered, hook *specs.Hook,
 	rootfsdir string,
 	hostExecutor *executor.HostExecutor,
-	fchrootExecutor *executor.FchrootExecutor,
+	chrootExecutor executor.ChrootExecutor,
 	stdOutWriter, stdErrWriter *executor.ExecutorWriter,
 	envMap *map[string]string) error {
 
@@ -407,15 +420,17 @@ func (m *Metro) runHook(job *specs.JobRendered, hook *specs.Hook,
 		}
 		binds := job.GetBindsMap()
 
+		// The binds of the hook win over the binds of the job
+		// with the same target.
 		if len(hook.Binds) > 0 {
 			for _, b := range hook.Binds {
-				binds[b.Source] = b.Target
+				binds[filepath.Clean(b.Target)] = b.Source
 			}
 		}
 
 		for _, command := range hook.Commands {
 
-			res, err := fchrootExecutor.RunCommandWithOutput(
+			res, err := chrootExecutor.RunCommandWithOutput(
 				command, *envMap,
 				stdOutWriter, stdErrWriter,
 				hook.Entrypoint,

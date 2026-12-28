@@ -129,12 +129,13 @@ func (j *JobRendered) GetOptionsEnvsMap() map[string]string {
 	return ans
 }
 
+// GetBindsMap returns the sources of the binds by target.
 func (j *JobRendered) GetBindsMap() map[string]string {
 	ans := make(map[string]string, 0)
 
 	for _, b := range j.ChrootBinds {
 		// TODO manage relative paths
-		ans[b.Source] = b.Target
+		ans[filepath.Clean(b.Target)] = b.Source
 	}
 
 	return ans
@@ -251,6 +252,25 @@ func (j *Job) Render(specfile string) (*JobRendered, error) {
 			ans.Output.Dir = filepath.Join(
 				filepath.Dir(specfileAbspath),
 				ans.Output.Dir,
+			)
+		}
+	}
+
+	// Render chroot_box.config
+	if j.ChrootBox != nil && j.ChrootBox.Config != "" {
+		ans.ChrootBox.Config, err = helpers.RenderContentWithTemplates(
+			j.ChrootBox.Config,
+			"", "", "chroot_box.config", j.Options, []string{},
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		// Resolve the file as abs path if it's a relative path
+		if !strings.HasPrefix(ans.ChrootBox.Config, "/") {
+			ans.ChrootBox.Config = filepath.Join(
+				filepath.Dir(specfileAbspath),
+				ans.ChrootBox.Config,
 			)
 		}
 	}
