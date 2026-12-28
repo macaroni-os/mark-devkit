@@ -1612,16 +1612,19 @@ Aliases:
   run, r, j
 
 Flags:
-      --cleanup             Cleanup rootfs directory. (default true)
-      --cpu string          Specify specific CPU type for QEMU to use
-      --fchroot-debug       Enable debug on fchroot.
-  -h, --help                help for run
-      --job string          The job to diagnose.
-      --quiet               Avoid to see the hooks command output.
-      --skip-hooks-phase    Skip hooks executions. For development only.
-      --skip-packer-phase   Skip packer phase.
-      --skip-source-phase   Skip source phase.
-      --specfile string     The specfiles of the jobs.
+      --box-config string       Anise configuration file with the box options (native and buildah backends). Override the options of chroot_box of the job.
+      --chroot-backend string   Backend used to run the chroot hooks: fchroot|native|buildah. Override chroot_box.backend of the job. If both are empty fchroot is used.
+      --cleanup                 Cleanup rootfs directory. (default true)
+      --cpu string              Specify specific CPU type for QEMU to use
+      --fchroot-debug           Enable debug on fchroot.
+  -h, --help                    help for run
+      --job string              The job to diagnose.
+      --option stringArray      Add runtime options for the job.
+      --quiet                   Avoid to see the hooks command output.
+      --skip-hooks-phase        Skip hooks executions. For development only.
+      --skip-packer-phase       Skip packer phase.
+      --skip-source-phase       Skip source phase.
+      --specfile string         The specfiles of the jobs.
 
 Global Flags:
   -c, --config string   MARK Devkit configuration file
@@ -1629,6 +1632,67 @@ Global Flags:
 ```
 
 See [mark-stages](https://github.com/macaroni-os/mark-stages) repository for the documentation.
+
+## Chroot backends
+
+The `inner-chroot` and `outer-chroot` hooks are executed with the backend defined by
+`chroot_box.backend` of the job:
+
+* **`fchroot`** (default): it uses the external tool `fchroot`.
+* **`native`**: it uses `anise box exec --backend native`. The mounts are done in a private mount
+  namespace and are always removed at the end of the command.
+* **`buildah`**: it uses `anise box exec --backend buildah`. It needs `buildah` too and by default
+  the commands run with reduced capabilities.
+
+The `native` and `buildah` backends require an `anise` release with the `--backend` option on `anise box exec`.
+Their options could be defined in two ways. Through an anise configuration file with the `box` section, where
+the path is relative to the directory of the specfile and supports the templates:
+
+```yaml
+jobs:
+- name: job1
+  chroot_box:
+    backend: native
+    config: ./anise-box.yaml
+```
+
+or directly in the job, with the options of the `box` section of anise:
+
+```yaml
+jobs:
+- name: job1
+  chroot_box:
+    backend: native
+    native_opts:
+      # CPU model used by QEMU
+      cpu: cortex-a72
+      # nobind: false
+    buildah_opts:
+      # oci|rootless|chroot
+      isolation: chroot
+      args:
+        - "--cap-add=all"
+```
+
+If both are present, every inline option replaces the same option of the file. Without options anise uses its
+default configuration file.
+
+The mounts are defined by `chroot_binds` (of the job and of the hook) with all the backends. The same source
+could be mounted on multiple targets and a bind of the hook replaces the bind of the job with the same target.
+For this reason `native_opts.mounts` isn't accepted in the job. With the `native` backend the `mounts` of the anise
+configuration file are mounted too, but before `chroot_binds`, that wins if the target is the same.
+
+The flag `--chroot-backend` overrides the backend of the job and `--box-config` replaces both `config` and the
+inline options.
+
+With these backends:
+
+* the variables of the host aren't passed to the hooks, only the options and the `environments` of the job.
+  They are visible in the arguments of the `anise` process: don't use them for secrets.
+* a hook without `entrypoint` is executed with `/bin/bash -c`.
+* `--cpu` and `--fchroot-debug` aren't available.
+
+The backend isn't used by the finalizers of the `anise` source: they follow the file defined in `anise_config`.
 
 ## Live ISO images
 
