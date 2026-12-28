@@ -1693,6 +1693,8 @@ With these backends:
 
 The backend isn't used by the finalizers of the `anise` source: they follow the file defined in `anise_config`.
 
+The `native` and `buildah` backends require anise 0.49.1.
+
 ## Live ISO images
 
 Set the job output to the final ISO file:
