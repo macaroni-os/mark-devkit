@@ -103,27 +103,23 @@ func (t *TarFormers) CreateFile(dir, name string, mode os.FileMode, reader io.Re
 		defer t.waitGroup.Done()
 		defer t.semaphore.Release(1)
 
-		if err := f.Sync(); err != nil {
-			t.flushMutex.Lock()
-			defer t.flushMutex.Unlock()
-			t.FlushErrs = append(t.FlushErrs, err)
-			f.Close()
+		if !t.Task.SkipSync {
+			if err := f.Sync(); err != nil {
+				f.Close()
+				t.addFlushError(err)
+				return
+			}
+		}
 
-		} else {
-
-			f.Close()
-			if t.Task.Validate {
-				exists, err := t.ExistFile(file)
-				if err != nil {
-					t.FlushErrs = append(t.FlushErrs,
-						errors.New(fmt.Sprintf("For file %s validation failed: %s",
-							file, err.Error())))
-				} else if !exists {
-					t.FlushErrs = append(t.FlushErrs,
-						errors.New(fmt.Sprintf("For file %s validation failed: file not found.",
-							file)))
-				}
-
+		f.Close()
+		if t.Task.Validate {
+			exists, err := t.ExistFile(file)
+			if err != nil {
+				t.addFlushError(fmt.Errorf(
+					"For file %s validation failed: %s", file, err.Error()))
+			} else if !exists {
+				t.addFlushError(fmt.Errorf(
+					"For file %s validation failed: file not found.", file))
 			}
 		}
 
@@ -140,6 +136,14 @@ func (t *TarFormers) CreateFile(dir, name string, mode os.FileMode, reader io.Re
 	}
 
 	return nil, nil
+}
+
+// addFlushError stores the error of a file. It's called by the
+// goroutines of the files in parallel.
+func (t *TarFormers) addFlushError(err error) {
+	t.flushMutex.Lock()
+	defer t.flushMutex.Unlock()
+	t.FlushErrs = append(t.FlushErrs, err)
 }
 
 func (t *TarFormers) ExistFile(path string) (bool, error) {
@@ -278,18 +282,17 @@ func (t *TarFormers) CreateBlockCharFifo(file string, mode os.FileMode, header *
 func (t *TarFormers) CreateLink(link specs.Link) error {
 
 	// Existing links could be wrong. Drop the existing link
-	// if there is already the link.
-	exists, err := t.ExistFile(link.Path)
-	if err != nil {
-		return err
-	}
-
-	if exists {
-		err = os.Remove(link.Path)
-		if err != nil {
+	// if there is already the link. Using Lstat to check the
+	// path itself and not the target: a dangling symlink must
+	// be removed too.
+	if _, err := os.Lstat(link.Path); err == nil {
+		if err := os.Remove(link.Path); err != nil {
 			t.Logger.Warning(
-				fmt.Sprintf("Error on removing link %s", link.Path))
+				fmt.Sprintf("Error on removing link %s: %s",
+					link.Path, err.Error()))
 		}
+	} else if !os.IsNotExist(err) {
+		return err
 	}
 
 	if link.TypeFlag == tar.TypeSymlink {
