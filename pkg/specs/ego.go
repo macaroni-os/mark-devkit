@@ -542,14 +542,14 @@ func (c *EgoConfig) DisableKitProfile(p string) {
 		func(k string) bool { return k == p })
 }
 
-// JoinRootPath joins the root path with the path ignoring
-// the leading "/" of the second component.
 // IsValidKitName returns true if the name of the kit can be used
 // as a file name (no path separators or relative paths).
 func IsValidKitName(name string) bool {
 	return filepath.IsLocal(name) && filepath.Base(name) == name && name != "."
 }
 
+// JoinRootPath joins the root path with the path ignoring
+// the leading "/" of the second component.
 func JoinRootPath(root, p string) string {
 	if root == "" || root == "/" {
 		return filepath.Clean(p)
